@@ -1,0 +1,356 @@
+.combat{background:radial-gradient(ellipse,#432321,#151313 68%);display:grid;place-items:center}
+.battle{--rail:clamp(236px,min(21vw,40dvh),800px);--top:clamp(60px,9.1dvh,158px);--bottom:clamp(72px,11.1dvh,190px);height:100%;width:min(100%,200dvh);display:grid;grid-template-columns:minmax(0,1fr) var(--rail);grid-template-rows:var(--top) minmax(0,1fr) var(--bottom);grid-template-areas:"hud hud" "map shop" "orders shop";background:#111114;box-shadow:0 0 65px #000}
+.hud,.orders,.powers,.forecast,.powers button,.hud>div,.speed,.upgrade .unit,.option,.enemy-row{display:flex;align-items:center}
+.hud,.orders{background:linear-gradient(#211f21,#151416);padding:0 2.1vw;gap:2.2vw}
+.hud{grid-area:hud;border-bottom:1px solid #605450}
+.hud>div,.forecast{gap:12px;flex-shrink:0}
+.hud .location{display:grid;gap:3px;padding-left:15px;border-left:4px solid var(--hot);margin-right:auto}
+.hud .location h3{font-size:clamp(20px,1.85vw,40px)}
+.hud .location label{font-size:clamp(10px,.82vw,16px)}
+.hud small,.orders small,.battle em,.arsenal small{font-size:clamp(10px,.8vw,16px);color:#b4aba5;letter-spacing:.9px}
+.hud strong,.forecast strong,.hud .cost,.battle .speed{font-size:clamp(24px,2vw,44px)}
+.hud strong,.forecast strong,.orders small,.battle .hud small{display:block}
+.battle em{font:700 .73em Rajdhani;margin-left:4px}
+.hud>div>svg{width:clamp(22px,2vw,45px);height:auto}
+.health svg{color:#63eaff}
+.kill-count svg{color:var(--hot)}
+.hud .health,.hud .bank,.hud .kill-count{min-width:8vw;border-right:1px solid #ffffff24;padding-right:2vw}
+.hud .bank{display:block}
+.hud .cost{line-height:1}
+.hud .speed{gap:9px;font-size:24px}
+.speed svg{width:19px}
+.hud .speed:hover,.forecast:hover strong{color:var(--hot)}
+.hud .icon-btn{background:#2c292a}
+.hud .icon-btn svg{fill:currentColor}
+.field{grid-area:map;display:grid;place-items:center;overflow:hidden;min-width:0;min-height:0;container-type:size;background:repeating-linear-gradient(-45deg,#100e0f 0 10px,#141213 10px 20px)}
+.board{position:relative;width:min(100cqw,194cqh);height:min(100cqh,64cqw);background-position:center;background-size:100% 100%;box-shadow:0 0 33px #0007;isolation:isolate;touch-action:manipulation}
+.board:after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 40px #13090959}
+.board canvas{display:block;width:100%;height:100%}
+.board .pad{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:clamp(7.1%,36px,8.4%);height:clamp(12.4%,36px,16%);touch-action:manipulation}
+.board .filled{height:16%;width:8.4%;transform:translate(-50%,-65%)}
+.board.aiming{cursor:crosshair}.aiming .pad{pointer-events:none}
+.boss{position:absolute;top:2.5%;left:30%;width:40%;background:#1b0d11;border:2px solid #1b0d11;text-align:center;line-height:1.25;font-size:clamp(12px,1.4vw,24px);pointer-events:none}
+.boss div,.running>div{position:absolute;inset:0;background:#db3114}
+.boss b,.running b{position:relative;text-shadow:0 2px 4px #000}
+.order-hint{position:absolute;bottom:2%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#141415f2;border-left:3px solid var(--hot);padding:.4em .85em;font-size:clamp(12px,1.32vw,23px);line-height:1;pointer-events:none}
+.modal .mod{padding:16px}
+.mod svg{color:var(--hot);width:25px;height:25px}
+.mod small{font:600 16px/1.2 Rajdhani;text-transform:none;letter-spacing:0;display:block;margin-top:5px;color:#d9d1c8}
+.orders{grid-area:orders;justify-content:space-between;border-top:1px solid #514846;gap:12px}
+.forecast{text-align:left}
+.forecast>svg{width:17px;color:var(--smoke)}
+.icons{display:flex;height:clamp(40px,4vw,65px)}
+.icons .sprite{height:100%;aspect-ratio:1;width:auto;margin-left:-7px}
+.icons .sprite:first-child{margin-left:2px}
+.powers{gap:12px;height:100%}
+.powers button{height:72%;gap:12px;border:1px solid #716058;padding:0 14px;background:#302b29;font-size:clamp(17px,1.3vw,25px);text-align:left}
+.powers button>svg{color:#ff713e;width:clamp(21px,2.1vw,36px);height:auto}
+.powers button+button>svg{color:#68dfff}
+.powers button:disabled:not(.hot){opacity:.56}
+.powers button:hover:enabled,.powers .hot{border-color:var(--hot);background:#622615}
+.powers small{margin-top:4px}
+.powers kbd{border:1px solid #ffffff47;padding:4px;font:500 12px var(--mono);color:#e6cab2}
+.arsenal{grid-area:shop;min-width:0;min-height:0;display:flex;flex-direction:column;padding:clamp(12px,min(1.38vw,2.4dvh),38px);gap:1.7dvh;background:linear-gradient(120deg,#252325,#171619);border-left:1px solid #584f48}
+.arsenal h3{font-size:clamp(22px,2vw,42px);display:flex;align-items:center;gap:10px}
+.arsenal h3 svg{color:var(--hot);width:22px}
+.shop-title{min-height:30px}
+.arsenal .icon-btn{height:30px}
+.rack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:clamp(4px,.6vw,11px);flex:1}
+.rack button{position:relative;isolation:isolate;display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;background:radial-gradient(ellipse at 50% 45%,#3c393b,#141316);border:1px solid #534b4b;padding:5px 2px 6px;gap:4px;font-size:clamp(15px,1.26vw,25px)}
+.rack .sprite{transition:transform .15s}
+.rack .poor .sprite{opacity:.55;filter:grayscale(.5)}
+.rack .poor .cost{color:#c5a894}
+.rack button:hover,.rack button.armed{border-color:var(--hot);background:radial-gradient(#813c27,#241816);box-shadow:inset 0 0 0 1px var(--hot)}
+.rack button:hover .sprite{transform:scale(1.08)}
+.tip{min-height:clamp(86px,12dvh,145px);padding-top:1.4dvh;border-top:1px solid var(--line)}
+.tip b,.option{font-size:clamp(18px,1.4vw,28px)}
+.tip .row{gap:4px}
+.tip small{letter-spacing:0;font-size:clamp(9px,.76vw,15px)}
+.arsenal p,.enemy-row p{font:600 clamp(15px,1.08vw,23px)/1.2 Rajdhani;color:#cbc4be;margin:6px 0 0}
+.arsenal .launch{display:flex;align-items:center;justify-content:center;gap:10px;font-size:clamp(21px,1.85vw,38px);min-height:clamp(46px,7.1dvh,86px);padding:0 4px;margin-top:auto}
+.launch svg{width:19px}
+.running{position:relative;background:#211b1a;border:1px solid #8f3c2e}
+.running>div{background:#8b2f1b}
+.upgrade{display:flex;flex-direction:column;gap:1.6dvh;overflow:auto}
+.unit .sprite{width:35%;height:clamp(55px,10dvh,125px);margin-right:10px}
+.unit small{color:var(--hot)}
+.upgrade .numbers{padding:1.3dvh 0}
+.upgrade .numbers strong{font-size:clamp(18px,1.45vw,28px)}
+.option{width:100%;background:#302e30;border:1px solid #514a47;gap:9px;padding:12px 10px;min-height:44px;text-align:left}
+.option b,.option .cost{margin-left:auto}
+.option>svg{height:18px;width:18px}
+.option.sell{border-color:#724338;color:#ff906d}
+.option:hover:not(:disabled){border-color:var(--hot);color:var(--hot)}
+.option:disabled{opacity:.57}
+.boost small{display:block;letter-spacing:0;text-transform:none;font:600 14px/1.1 Rajdhani;margin-top:4px}
+.curtain{position:fixed;z-index:5;inset:0;background:#080709c9;backdrop-filter:blur(5px);overflow:auto}
+.curtain>div{margin:auto}
+.modal label{margin-bottom:8px}
+.modal button{margin-top:12px;width:100%}
+.modal .option{min-height:48px;padding-left:20px;font-size:20px;gap:16px}
+.modal .primary{margin-top:24px}
+.modal .numbers{margin:20px 0}
+.modal .stars svg{width:32px;height:32px}
+.enemy-row{margin:12px 0;gap:18px}
+.enemy-row .sprite{flex:none;width:60px;height:60px}
+.enemy-row p{font-size:16px}
+/* Scale to the available play area rather than the monitor's full width. */
+.battle{container:game / size}
+.battle :is(.orders,.forecast,.powers,.rack,.rack button,.tip,.option,.unit,.numbers){min-width:0}
+.battle .rack,.battle .rack button{min-height:0}
+.battle .option{flex:none}
+.battle .hud,.battle .orders{padding-inline:2cqw;gap:2cqw}
+.battle .hud .location h3{font-size:clamp(18px,1.85cqw,56px)}
+.battle .hud .health,.battle .hud .bank,.battle .hud .kill-count{min-width:8cqw;padding-right:2cqw}
+.battle .arsenal .launch{letter-spacing:0;flex:none;line-height:1}
+.battle .hud .icon-btn{height:clamp(36px,5.5cqh,78px)}
+.battle .speed{font-size:clamp(21px,2cqw,42px);line-height:1.25;min-height:36px}
+.battle .running{text-align:center}
+.battle .arsenal .option{font-size:clamp(17px,1.4cqw,28px)}
+.battle .arsenal p{font-size:clamp(15px,1.08cqw,23px)}
+.battle .arsenal h3{font-size:clamp(20px,2cqw,42px)}
+.battle .rack button{font-size:clamp(15px,1.26cqw,32px)}
+.battle .tip{min-width:0}
+.tip b{font-size:clamp(16px,1.36cqw,28px)}
+.battle .orders .icons{height:clamp(38px,3.8cqw,85px)}
+.powers button{white-space:nowrap}
+.orders .powers button{font-size:clamp(16px,1.3cqw,30px);gap:clamp(6px,.85cqw,15px)}
+.battle .upgrade{min-height:0}
+.upgrade .row label{letter-spacing:1px}
+.upgrade .unit h3{overflow-wrap:anywhere}
+.upgrade .unit small{display:block;margin-top:5px}
+.upgrade .numbers strong{font-size:clamp(17px,1.45cqw,32px)}
+.upgrade .option small{font-size:clamp(13px,1cqw,21px)}
+.upgrade .option.boost>div{min-width:0}
+.upgrade .cost{flex:none}
+.arsenal .launch{font-size:clamp(21px,1.85cqw,42px)}
+.battle .order-hint{font-size:clamp(12px,1.32cqw,26px)}
+.battle .hud strong,.battle .forecast strong,.battle .hud .cost{font-size:clamp(22px,2cqw,52px)}
+.combat .curtain{align-items:flex-start;overscroll-behavior:contain}
+@container game (width < 1240px){
+ .orders kbd,.forecast .icons .sprite:nth-child(n+3){display:none}
+ .orders .powers button{padding-inline:10px}
+ .battle .orders{padding-inline:12px;gap:6px}
+ .arsenal .upgrade{gap:10px}
+ .upgrade .option{padding:9px;gap:6px}
+}
+@container game (width < 1020px){
+ .battle .forecast .icons,.battle .kill-count{display:none}
+ .battle .powers button{padding-inline:8px;font-size:15px}
+ .hud .location{padding-left:8px}
+ .hud .health,.hud .bank{border:0}
+ .battle .powers,.battle .forecast{gap:6px}
+}
+@container game (width < 760px){
+ .battle .hud{justify-content:space-between}
+ .battle .hud .location{display:none}
+ .battle .hud .health,.battle .hud .bank{padding:0;gap:4px}
+ .battle .hud small{font-size:9px}
+ .battle .orders{padding-inline:7px}
+ .battle .orders .powers button{font-size:14px;padding:0 6px;gap:4px}
+ .battle .orders .powers svg{width:16px}
+ .battle .orders small{font-size:9px;letter-spacing:.3px}
+ .battle .forecast strong{font-size:19px}
+ .battle .speed{gap:4px}
+}
+@container game (width < 580px){
+ .battle .hud small{display:none}
+ .battle .orders .powers button{font-size:13px}
+ .battle .forecast>svg{width:14px}
+}
+@container game (width < 360px){
+ .battle .orders .powers svg,.battle .forecast>svg{display:none}
+ .battle .orders .powers button{font-size:12px;padding:0 5px}
+ .battle .orders .powers{gap:4px}
+ .battle .forecast strong{font-size:17px}
+}
+
+/* Side rail. Keep the whole store in view, even in a phone's landscape orientation. */
+@media(aspect-ratio > 6/5){
+ .battle{height:min(100%,74vw)}
+ .arsenal{container:rail / size}
+ .arsenal .upgrade{flex:1}
+ .arsenal .launch{margin-top:auto}
+ @container rail (height < 665px){
+   .arsenal .upgrade{gap:8px}
+   .upgrade .unit .sprite{height:64px}
+   .arsenal .upgrade p{font-size:15px}
+   .arsenal .upgrade .option{padding:9px 8px;gap:5px}
+   .arsenal .tip{min-height:78px}
+ }
+ @container rail (height < 545px){
+   .arsenal .upgrade p{display:none}
+   .upgrade .numbers{padding:4px 0}
+   .arsenal .tip{min-height:0}
+   .arsenal .tip p{display:none}
+   .arsenal .upgrade .option{min-height:38px;padding:6px}
+   .upgrade .unit .sprite{height:48px}
+   .arsenal .upgrade{gap:6px}
+ }
+ @container rail (height < 420px){
+   .arsenal .shop-title,.arsenal .tip small,.arsenal .unit small{display:none}
+   .arsenal .tip{border:0;padding:0;line-height:1}
+   .arsenal .tip b{font-size:15px}
+   .arsenal .upgrade .option{min-height:31px;font-size:15px;gap:4px}
+   .arsenal .upgrade .option small{font-size:12px;line-height:1.05;margin-top:2px}
+   .arsenal .upgrade .numbers{padding:2px 0}
+   .upgrade .unit .sprite{height:30px}
+   .arsenal .upgrade{gap:4px}
+   .arsenal .rack button{padding:2px 0;gap:2px;font-size:14px}
+   .arsenal .rack{gap:4px}
+ }
+ @container rail (height < 314px){
+   .arsenal .upgrade{display:grid;grid-template-columns:minmax(0,1fr) 30px;grid-template-rows:30px repeat(5,auto);align-content:start}
+   .upgrade .row{grid-area:1/2}
+   .upgrade .row label,.upgrade .unit .sprite,.arsenal .upgrade .option>svg{display:none}
+   .upgrade .unit{grid-area:1/1}
+   .arsenal .upgrade>.option,.arsenal .upgrade>.numbers,.arsenal .upgrade>label{grid-column:1/-1}
+   .arsenal .upgrade .unit h3{font-size:18px}
+   .arsenal .upgrade .option{padding:4px 5px;font-size:14px}
+   .arsenal .upgrade .numbers strong{font-size:15px}
+   .arsenal .upgrade .numbers small{font-size:9px}
+   .arsenal .upgrade .numbers>div{gap:2px}
+   .arsenal .upgrade .cost{gap:2px}
+   .arsenal .tip b{font-size:13px}
+ }
+ @container rail (height < 258px){
+   .upgrade .numbers{display:none}
+   .arsenal .tip{display:none}
+ }
+ @container rail (width < 204px){
+   .arsenal .tip small,.arsenal .unit small{display:none}
+   .arsenal .option>svg:last-child{display:none}
+   .arsenal .option small{font-size:12px}
+   .arsenal .upgrade .numbers small{font-size:9px;letter-spacing:0}
+   .arsenal .upgrade .numbers strong{font-size:15px}
+   .arsenal .tip b{font-size:14px}
+ }
+}
+@media(aspect-ratio > 6/5) and (max-height:720px), (aspect-ratio > 6/5) and (max-width:920px){
+ .battle{--top:52px;--bottom:60px;--rail:clamp(190px,24vw,260px)}
+ .battle .arsenal{padding:9px;gap:7px}
+ .battle .arsenal .launch{min-height:40px;font-size:19px}
+ .arsenal .rack button{padding:4px;gap:2px}
+ .battle .orders .powers button{height:82%}
+ .battle .arsenal .shop-title{min-height:25px}
+}
+@media(aspect-ratio > 6/5) and (max-height:510px), (aspect-ratio > 6/5) and (max-width:690px){
+ .battle{--top:40px;--bottom:45px;--rail:clamp(146px,min(30vw,54dvh),245px);height:100%}
+ .battle .arsenal{padding:6px;gap:5px}
+ .battle .arsenal .launch{min-height:34px;font-size:16px;gap:5px}
+ .arsenal .launch svg{width:14px}
+ .battle .hud .location,.battle .orders kbd,.battle .forecast .icons,.battle .kill-count{display:none}
+ .battle .hud{justify-content:space-between}
+ .battle .orders .powers button{height:91%;font-size:13px}
+ .battle .orders small{font-size:9px;line-height:1;margin-top:2px}
+ .battle .forecast strong{font-size:18px}
+ .battle .rack button{padding:2px;gap:1px;font-size:13px;grid-template-rows:1fr}
+ .battle .rack .cost{position:absolute;bottom:1px;right:1px;background:#100e0ff0;padding:1px 3px;gap:2px}
+ .battle .rack .sprite{height:calc(100% - 9px);align-self:start}
+ .battle .arsenal .shop-title{display:none}
+}
+@media(aspect-ratio > 6/5) and (max-width:550px){
+ .battle .orders .powers svg,.battle .forecast>svg{display:none}
+ .battle .orders .powers button{font-size:12px;padding:0 4px}
+ .battle .orders .powers{gap:3px}
+ .battle .forecast strong{font-size:16px}
+ .battle .orders .powers small{font-size:8px}
+ .battle .orders{padding:0 3px;gap:3px}
+}
+
+/* Bottom tray. Every action, including Start Wave, owns a separate grid cell. */
+@media(max-aspect-ratio:6/5){
+ .battle{width:min(100%,1800px);grid-template-areas:"hud" "map" "orders" "shop";grid-template-columns:100%;grid-template-rows:clamp(48px,7dvh,115px) min(58vw,49dvh) clamp(54px,7.5dvh,120px) minmax(0,1fr)}
+ .battle .arsenal{container:tray / size;padding:10px 3%;gap:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,34%);grid-template-rows:minmax(0,1fr) auto;border-left:0}
+ .arsenal .rack{grid-area:1/1/2/3;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+ .arsenal .shop-title{display:none}
+ .arsenal .launch{min-height:50px;height:100%;max-height:80px;font-size:clamp(16px,3.3vw,29px);gap:5px;align-self:center;margin:auto 0;grid-area:2/2}
+ .arsenal .launch svg{width:14px}
+ .arsenal .tip{min-height:64px;border:0;padding-top:0}
+ .arsenal .tip b{font-size:clamp(16px,3.7vw,26px)}
+ .battle .arsenal .tip p{font-size:clamp(13px,2.85vw,21px);margin-top:3px}
+ .arsenal .tip small{display:none}
+ .battle .hud .location{margin-right:auto}
+ .battle .arsenal:has(.upgrade){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,auto));align-items:center;gap:6px 10px}
+ .arsenal .upgrade{display:contents}
+ .upgrade .unit{grid-area:1/1}
+ .upgrade .row{grid-area:1/2}
+ .upgrade p{grid-area:2/1/3/3}
+ .upgrade .numbers{grid-area:3/1;padding:0;border:0}
+ .upgrade .option:not(.sell,.boost){grid-area:3/2}
+ .upgrade .boost,.upgrade>label{grid-row:4}
+ .upgrade .option.sell{grid-area:5/1}
+ .arsenal:has(.upgrade) .launch{grid-area:5/2;max-height:54px;min-height:40px}
+ .upgrade .unit .sprite{width:20%;height:clamp(38px,6dvh,100px);margin-right:8px}
+ .upgrade .unit h3{font-size:20px}
+ .upgrade .option{padding:8px;font-size:16px;gap:5px}
+ .upgrade .numbers small{font-size:10px}
+ .upgrade .option small{font-size:13px}
+ .orders .powers button{height:80%}
+ @container tray (width < 540px){
+   .arsenal .rack{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:5px}
+   .arsenal .rack button{grid-template-rows:1fr;padding:2px}
+   .arsenal .rack .sprite{width:94%;height:90%;align-self:start}
+   .rack .cost{position:absolute;right:2px;bottom:2px;background:#101011ed;font-size:14px;padding:2px 4px}
+   .arsenal .upgrade .unit .sprite{width:32px;height:36px}
+   .arsenal .upgrade .unit h3{font-size:18px}
+   .arsenal .upgrade .unit small{font-size:9px;letter-spacing:0}
+   .arsenal .upgrade .option{padding:6px;font-size:15px}
+   .arsenal .upgrade .option small{font-size:12px}
+   .arsenal .upgrade .numbers small{font-size:9px;letter-spacing:0}
+   .arsenal .upgrade .numbers strong{font-size:16px}
+   .arsenal .upgrade .option>svg:last-child{display:none}
+   .arsenal .upgrade p{font-size:14px;margin:0}
+ }
+ @container tray (height < 256px){
+   .arsenal .rack button{padding:2px;gap:2px;grid-template-rows:1fr}
+   .arsenal .rack .sprite{height:calc(100% - 8px);align-self:start}
+   .rack .cost{position:absolute;right:1px;bottom:1px;background:#101011f2;padding:1px 3px;font-size:13px;gap:2px}
+   .arsenal .tip{min-height:0}
+   .arsenal .tip p,.arsenal .upgrade p,.arsenal .upgrade .unit small{display:none}
+   .arsenal .launch{min-height:38px}
+   .arsenal .upgrade .option{min-height:35px;padding:4px;font-size:15px}
+   .arsenal .upgrade .unit .sprite{height:30px}
+ }
+ @container tray (width < 330px){
+   .upgrade .unit .sprite,.arsenal .upgrade .option>svg,.arsenal .launch svg{display:none}
+   .arsenal .upgrade .row label{font-size:10px;letter-spacing:0}
+   .arsenal .upgrade .option{font-size:14px}
+   .arsenal .upgrade .cost{gap:2px}
+   .arsenal .upgrade .numbers strong{font-size:14px}
+   .arsenal .upgrade .unit h3{font-size:16px}
+ }
+}
+@media(max-aspect-ratio:6/5) and (max-height:670px){
+ .battle{grid-template-rows:41px min(58vw,calc(100dvh - 288px),48dvh) 45px minmax(0,1fr)}
+ .battle .arsenal{padding:6px;gap:5px}
+ .battle .arsenal:has(.upgrade){gap:3px 6px}
+}
+@media(max-aspect-ratio:6/5) and (max-height:485px){
+ .battle{grid-template-rows:38px min(58vw,calc(100dvh - 266px)) 42px minmax(0,1fr)}
+ .battle .arsenal{padding:4px}
+ .battle .arsenal:has(.upgrade){gap:2px 5px;grid-template-rows:32px 0 32px minmax(0,1fr) 36px}
+ .arsenal:has(.upgrade) .launch,.arsenal .upgrade .option{min-height:32px}
+}
+/* Short split-screen windows get two rows. Tower details temporarily
+   occupy the order strip so the map remains large enough to target. */
+@media(max-aspect-ratio:6/5) and (max-height:425px){
+ .battle{--field:min(58vw,calc(100dvh - 192px));grid-template-rows:35px var(--field) 37px minmax(0,1fr)}
+ .battle .hud .icon-btn{height:31px}
+ .battle .hud .speed{min-height:32px}
+ .battle .arsenal{gap:3px;grid-template-rows:minmax(0,1fr) 32px}
+ .battle .arsenal .rack{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:3px}
+ .battle .arsenal .rack .sprite{height:calc(100% - 6px)}
+ .battle .arsenal .rack .cost{font-size:11px;padding:0 2px}
+ .battle .arsenal .tip b{font-size:13px}
+ .battle .arsenal .launch{min-height:32px;font-size:15px}
+ .battle .orders .powers button{height:33px}
+ .battle .orders .powers small{margin-top:2px}
+ .battle:has(.upgrade){grid-template-rows:35px var(--field) 0 minmax(0,1fr)}
+ .battle:has(.upgrade) .orders{display:none}
+ .battle .arsenal:has(.upgrade){grid-template-rows:29px 0 30px minmax(0,1fr) 30px}
+ .battle .upgrade .option{min-height:29px}
+ .battle .upgrade .numbers>div{gap:1px}
+ .battle .upgrade .option small{font-size:11px}
+ .battle .upgrade .icon-btn{height:28px}
+}

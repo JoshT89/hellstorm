@@ -1,0 +1,164 @@
+import type {Sound} from "./sim";
+import { CombatAudio, type DemonAction } from "./combat-audio";
+import { ClassicalOrchestra } from "./classical-audio";
+
+// The two instrumental stems share a clock. Combat adds a layer without
+// interrupting the breakbeat, even when the simulation runs at 2x or 3x.
+// Toggle Classical Mode anytime for refined Baroque carnage!
+class Mixer {
+  ctx?:AudioContext;
+  out?:GainNode;
+  fuzz?:AudioBuffer;
+  private score?:GainNode;
+  private attack?:GainNode;
+  private orchestra?:ClassicalOrchestra;
+  private loading=false;
+  private enabled=true;
+  private fighting=false;
+  private classicalMode=false;
+  busy:Partial<Record<Sound,number>>={};
+  private effects?:CombatAudio;
+  private effectsEnabled=true;
+  set sound(enabled:boolean){
+    this.effectsEnabled=enabled;
+    this.syncEffects();
+  }
+  get sound(){return this.effectsEnabled}
+  private syncEffects=()=>this.effects?.enable(this.sound&&!document.hidden);
+  weapon=(kind:number, pan:number, level:number, speed=1, impactPan=pan)=>{
+    this.effects?.weapon(kind,pan,level,speed,impactPan);
+  };
+  demon=(kind:number,action:DemonAction,pan:number)=>{
+    this.effects?.demon(kind,action,pan);
+  };
+  set music(enabled:boolean){
+    this.enabled=enabled;
+    this.syncMusic();
+  }
+  set classical(enabled:boolean){
+    if(enabled===this.classicalMode)return;
+    this.classicalMode=enabled;
+    this.syncMusic();
+  }
+  get classical(){return this.classicalMode}
+  set combat(active:boolean){
+    if(active===this.fighting)return;
+    this.fighting=active;
+    this.syncMusic();
+  }
+  private syncMusic=()=>{
+    const c=this.ctx;
+    if(!c)return;
+    const audible=this.enabled&&!document.hidden;
+    const playDnb=audible&&!this.classicalMode;
+    const playClassical=audible&&this.classicalMode;
+    if(playDnb&&!this.score&&!this.loading)void this.loadScore(c);
+    this.score?.gain.setTargetAtTime(playDnb?.38:0,c.currentTime,.045);
+    this.attack?.gain.setTargetAtTime(this.fighting?1.15:0,c.currentTime,this.fighting?.045:.2);
+    if(playClassical&&!this.orchestra)this.orchestra=new ClassicalOrchestra(c);
+    this.orchestra?.setState(playClassical,this.fighting);
+  }
+  private async loadScore(c:AudioContext){
+    this.loading=true;
+    const load=async (name:string)=>{
+      const response=await fetch("/"+name+".mp3");
+      if(!response.ok)throw new Error("Could not load "+name);
+      return c.decodeAudioData(await response.arrayBuffer());
+    };
+    try{
+      const layers=await Promise.all([load("pit-signal"),load("pit-signal-combat")]);
+      // Heavy DnB sub-bass boost & tight punch compressor
+      const subBoost=c.createBiquadFilter();
+      subBoost.type="lowshelf";
+      subBoost.frequency.value=86;
+      subBoost.gain.value=4.8;
+      const punch=c.createDynamicsCompressor();
+      punch.threshold.value=-12;
+      punch.knee.value=8;
+      punch.ratio.value=4.5;
+      punch.attack.value=0.004;
+      punch.release.value=0.14;
+      this.score=c.createGain();
+      this.score.gain.value=0;
+      this.score.connect(subBoost).connect(punch).connect(c.destination);
+      this.attack=c.createGain();
+      this.attack.gain.value=0;
+      this.attack.connect(this.score);
+      const start=c.currentTime+.045;
+      layers.forEach((buffer,index)=>{
+        const source=c.createBufferSource();
+        source.buffer=buffer;
+        source.loop=true;
+        source.loopEnd=Math.min(buffer.duration,64*4*60/180);
+        source.connect(index===0?this.score!:this.attack!);
+        source.start(start);
+      });
+      this.syncMusic();
+    }catch(error){
+      console.warn("Soundtrack unavailable",error);
+    }finally{
+      this.loading=false;
+    }
+  }
+  unlock(){
+    if(!window.AudioContext)return;
+    if(!this.ctx){
+      const c=this.ctx=new AudioContext();
+      this.effects=new CombatAudio(c);
+      this.syncEffects();
+      document.addEventListener("visibilitychange",this.syncEffects);
+      const out=this.out=c.createGain();
+      out.gain.value=.44;
+      out.connect(c.createDynamicsCompressor()).connect(c.destination);
+      this.fuzz=c.createBuffer(1,c.sampleRate*.5,c.sampleRate);
+      const data=this.fuzz.getChannelData(0);
+      for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+      document.addEventListener("visibilitychange",this.syncMusic);
+    }
+    if(!this.score&&!this.loading)this.syncMusic();
+    if(this.ctx.state==="suspended")void this.ctx.resume();
+  }
+  note(start:number,end:number,length:number,volume:number,shape:OscillatorType|"noise"="sine",offset=0){
+    const c=this.ctx;
+    if(!c||!this.out)return;
+    const now=c.currentTime+offset;
+    const envelope=c.createGain();
+    envelope.gain.setValueAtTime(.0001,now);
+    envelope.gain.exponentialRampToValueAtTime(volume,now+.009);
+    envelope.gain.exponentialRampToValueAtTime(.0001,now+length);
+    envelope.connect(this.out);
+    if(shape==="noise"){
+      const n=c.createBufferSource();n.buffer=this.fuzz!;
+      const f=c.createBiquadFilter();f.type="lowpass";f.frequency.value=start;
+      n.connect(f).connect(envelope);n.start(now);n.stop(now+length);
+    }else{
+      const o=c.createOscillator();o.type=shape;
+      o.frequency.setValueAtTime(start,now);
+      o.frequency.exponentialRampToValueAtTime(end,now+length);
+      o.connect(envelope);o.start(now);o.stop(now+length);
+    }
+  }
+  cue=(s:Sound)=>{
+    if(!this.sound||!this.ctx||document.hidden)return;
+    const now=this.ctx.currentTime;
+    if((this.busy[s]??-1)>now)return;
+    this.busy[s]=now+(s==="boom"?.24:.072);
+    switch(s){
+      case "supply":
+        for(let i=0;i<7;i++)this.note(440+i*170,0,.28,.08+.09*Math.sin(i*.5),"noise",i*.08);
+        this.note(94,234,.46,.12,"triangle");this.note(205,56,.47,.17,"triangle",.4);
+        this.note(98,26,.36,.54,"sine",.82);this.note(1420,0,.22,.31,"noise",.82);
+        [330,495,660].forEach((n,i)=>this.note(n,n,.45,.2,"triangle",.92+i*.095));break;
+      case "deal":
+        [220,440,660].forEach((n,i)=>this.note(n,n*1.3,.15,.17,"triangle",i*.052));break;
+      case "click":this.note(670,230,.085,.15,"triangle");break;
+      case "boom":this.note(127,26,.49,.64);this.note(760,0,.42,.62,"noise");break;
+      case "alarm":this.note(210,70,.45,.19,"square");break;
+      case "build":this.note(250,340,.16,.18);this.note(520,610,.22,.14,"triangle",.08);break;
+      case "power":this.note(110,1320,.88,.18,"triangle");break;
+      case "wave":this.note(162,89,.94,.19,"sawtooth");this.note(225,146,.84,.14,"triangle",.19);break;
+      case "win":case "lose":(s==="win"?[220,330,440,550,660]:[220,164,147,110,55]).forEach((hz,i)=>this.note(hz,hz,1.4,.25,"triangle",i*.18));break;
+    }
+  }
+}
+export const audio=new Mixer();

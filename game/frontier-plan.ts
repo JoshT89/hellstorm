@@ -1,0 +1,174 @@
+import {Plan} from './planning';
+import {adjacent,polyline,sites} from './route';
+import {distance,stats,type Run} from './sim';
+import {artillery} from './supply';
+
+// The leftmost element always spawns enemies. Growth adds to this end, so
+// movement and targeting still measure forward from distance zero.
+const starts=[
+  [26,27,28,29],
+  [28,38,48,49],
+  [27,28,29,19]
+];
+type Piece={label:string;tiles:number[]};
+
+export class FrontierPlan extends Plan {
+  pieces:Piece[]=[];
+  private area?:{road:number[];cells:Set<number>};
+
+  constructor(run:Run){
+    super(run,starts[run.mission]);
+  }
+
+  get end(){return this.road[0]}
+  get open(){
+    const f=this.run.frontier;
+    return super.open&&!!f?.claimed&&!f.moving;
+  }
+  get budget(){
+    const b=this.run.bonuses;
+    return Math.min(24+b.roadCapBonus,this.map.start.length+this.run.cleared*2+b.startingRoadBonus);
+  }
+  get resettable(){return this.road.length>this.saved.length}
+  get finished(){return !this.editing||this.road.length>=this.budget}
+  get ready(){return this.road.at(-1)===this.map.goal&&!this.disconnected.length}
+  lock(){
+    const added=this.road.filter(i=>!this.saved.includes(i));
+    if(!super.lock())return false;
+    for(const cell of added){
+      this.run.effect(sites[cell],'pulse','#ffca4d',.58,{size:88});
+    }
+    this.run.frontier?.reclaimLandmarks();
+    return true;
+  }
+  coverageGain(tiles:number[]){
+    const added=tiles.filter(i=>!this.road.includes(i));
+    let hits=0;
+    for(const cell of added){
+      const pt=sites[cell];
+      for(const t of this.run.towers){
+        const {range,min}=stats(t),d=distance(t,pt);
+        if(d>=min&&d<=range)hits++;
+      }
+    }
+    return hits;
+  }
+
+  // Cache the two-tile border for painting. Every legal mount is within it,
+  // and the player can see both tiles of a new piece before committing.
+  get revealed(){
+    if(this.area?.road!==this.road){
+      const cells=new Set(this.road);
+      for(let d=0;d<2;d++)for(const i of [...cells])for(const n of adjacent(i))cells.add(n);
+      this.area={road:this.road,cells};
+    }
+    return this.area.cells;
+  }
+  protected trace(road:number[]){
+    return polyline([...road.map(i=>sites[i]),this.map.exit]);
+  }
+  protected valid(road:number[]){
+    if(road.length>this.budget||road.at(-1)!==this.map.goal)return false;
+    const taken=new Set([...this.map.blocked,...this.occupied]);
+    let confirmed=0;
+    for(const [i,tile] of road.entries()){
+      if(!sites[tile]||taken.has(tile)||i>0&&!adjacent(road[i-1]).includes(tile))return false;
+      taken.add(tile);
+      if(tile===this.saved[confirmed])confirmed++;
+    }
+    // Detours can insert cells, but every confirmed tile (including mines)
+    // must still be visited in the original order.
+    return confirmed===this.saved.length;
+  }
+  private reserved(){
+    const used=new Set([...this.map.blocked,...this.road,...this.occupied]);
+    // Adding road next to artillery would turn it into a frontline gun.
+    for(const t of this.run.towers)if(artillery.includes(t.kind)){
+      for(const i of adjacent(t.pad))used.add(i);
+    }
+    return used;
+  }
+  get expandable(){
+    if(!this.open||this.road.length>=this.budget)return false;
+    const used=this.reserved();
+    return adjacent(this.end).some(i=>!used.has(i))||
+      (this.road.length+2<=this.budget&&this.bends(0).size>0);
+  }
+  edit(){return this.expandable&&super.edit()}
+  reset(){return this.open&&this.editing&&this.resettable&&this.change(this.saved.slice())}
+  update(){
+    this.map.entry={...sites[this.end]};
+    this.pieces=[];
+    super.update();
+  }
+  protected choices(){
+    if(this.finished)return;
+    const used=this.reserved();
+    const straight=2*this.end-this.road[1];
+    this.moves=adjacent(this.end).filter(i=>!used.has(i));
+    this.moves.sort((a,b)=>Number(b===straight)-Number(a===straight));
+    if(this.road.length+2<=this.budget){
+      if(!this.moves.length){
+        // A blocked portal can still gain length by wrapping around a tower.
+        this.detours=this.bends(0);
+        for(const tiles of new Set(this.detours.values()))this.pieces.push({label:'Detour',tiles});
+        return;
+      }
+      const corners:Piece[]=[];
+      for(const a of this.moves)for(const b of adjacent(a)){
+        if(used.has(b))continue;
+        const tiles=[b,a,...this.road];
+        if(b-a===a-this.end)this.pieces.push({label:'Straight',tiles});
+        else corners.push({label:'Bend',tiles});
+      }
+      this.pieces.push(...corners);
+    }
+    if(!this.pieces.length)this.pieces=this.moves.map(i=>({label:'One tile',tiles:[i,...this.road]}));
+  }
+  previewPiece(index:number){
+    const piece=this.pieces[index];
+    this.hover=piece?-2:-1;
+    this.preview=piece?this.trace(piece.tiles):[];
+  }
+  addPiece(index:number){
+    const piece=this.pieces[index];
+    return !!piece&&this.editing&&this.open&&this.change(piece.tiles.slice());
+  }
+  protected next(to:number):number[]|null{
+    if(!this.editing||!this.open||!sites[to]||to===this.end)return null;
+    const i=this.road.indexOf(to);
+    if(i>0)return i<=this.road.indexOf(this.saved[0])?this.road.slice(i):null;
+    if(this.finished)return null;
+    if(this.detours.has(to))return this.detours.get(to)!;
+    const used=this.reserved();
+    if(used.has(to))return null;
+    // Breadth-first search finds the cheapest tap-to-pave route. Prefer to
+    // continue straight on ties. Dragging can still dictate every bend.
+    const queue=[this.road];
+    for(const path of queue){
+      if(path.length===this.budget)break;
+      const tip=path[0],straight=2*tip-path[1];
+      const choices=adjacent(tip);
+      choices.sort((a,b)=>Number(b===straight)-Number(a===straight));
+      for(const tile of choices){
+        if(used.has(tile))continue;
+        const extension=[tile,...path];
+        if(tile===to)return extension;
+        used.add(tile);
+        queue.push(extension);
+      }
+    }
+    return null;
+  }
+  pave(to:number){
+    if(!this.editing||!this.open||to===this.end)return false;
+    const road=this.next(to);
+    if(road)return this.change(road);
+    this.warning=this.map.blocked.includes(to)?'Rock blocks that tile.':
+      this.occupied.includes(to)?'A tower occupies this tile.':
+      this.road.includes(to)?'Confirmed road is fixed.':
+      this.finished?'No tiles left. Confirm or undo.':
+      this.reserved().has(to)?'Keep a gap beside artillery.':'Choose a highlighted tile near the portal.';
+    return false;
+  }
+}
