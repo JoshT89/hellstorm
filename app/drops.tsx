@@ -1,6 +1,6 @@
-import {useEffect,useState,type CSSProperties} from 'react';
+import type {CSSProperties} from 'react';
 import {
-  ArrowRight,Check,ChevronsUp,ChevronRight,CornerDownLeft,Cpu,Crosshair,
+  ArrowRight,Check,ChevronsUp,ChevronRight,Cpu,Crosshair,
   Eye,Flame,Hammer,Map,PackageOpen,Radar,RotateCcw,Route,Shield,Sparkles,Swords,Undo2,X,Zap
 } from 'lucide-react';
 import {guns,foes,powers} from '../game/data';
@@ -28,7 +28,6 @@ const role=(id:number)=>id===MINE?'Road trap':id>MINE?'Tech boost':artillery.inc
 export function SupplyChoice({r,pick,inspect,refresh}:{r:Run;pick:(id:number)=>void;inspect:()=>void;refresh:()=>void}){
   const f=r.frontier!,boss=r.groups.find(([n])=>n>=9);
   const stock=f.plan.budget-f.plan.road.length;
-  const shrouded=f.landmarks.filter(l=>!l.reclaimed).length;
   return <section className="supply-choice" role="dialog" aria-modal="true" aria-labelledby="supply-title">
     <div className="drop-frame">
       <div className="drop-caption">
@@ -37,9 +36,9 @@ export function SupplyChoice({r,pick,inspect,refresh}:{r:Run;pick:(id:number)=>v
           <label>{r.wave?'Wave '+r.wave+' clear   /   Level '+f.level:'Level 1   /   '+r.map.name}</label>
           <h2 id="supply-title">{r.wave?'Military supply drop':'First deployment'}</h2>
           <p>
-            Dropship delivered three crates. Choose one free drop.
-            {stock?'  '+stock+' road tile'+(stock>1?'s':'')+' ready to extend.':''}
-            {shrouded?'  '+shrouded+' Martian signal'+(shrouded>1?'s':'')+' detected in fog.':''}
+            {r.operation&&!r.wave?r.operation.rule:'Choose one free drop.'}
+            {stock?'  '+stock+' road tiles ready.':''}
+            {!!f.news.length&&<b className="op-news"> {f.news.join(' · ')}</b>}
           </p>
         </div>
         <button className="scout" onClick={inspect}><Eye/>View map</button>
@@ -84,41 +83,26 @@ export function SupplyChoice({r,pick,inspect,refresh}:{r:Run;pick:(id:number)=>v
   </section>;
 }
 
-export function FrontierRoad({r,p,done,refresh,rotateSeq}:{r:Run;p:FrontierPlan;done:()=>void;refresh:()=>void;rotateSeq:number}){
-  const [idx,set]=useState(-1);
-  const index=p.hover===-2&&p.pieces[idx]?idx:-1;
-  const preview=p.pieces[index];
+export function FrontierRoad({r,p,done,refresh}:{r:Run;p:FrontierPlan;done:()=>void;refresh:()=>void}){
+  const preview=p.piece,index=p.pieceIndex;
   const count=p.budget-p.road.length;
   const shrouded=r.frontier?.landmarks.filter(l=>!l.reclaimed).length??0;
   const gain=preview?p.coverageGain(preview.tiles):0;
 
-  useEffect(()=>{
-    if(!rotateSeq||!p.pieces.length)return;
-    set(prev=>{
-      const cur=p.hover===-2&&p.pieces[prev]?prev:-1;
-      const n=(cur+1)%p.pieces.length;
-      p.previewPiece(n);
-      refresh();
-      return n;
-    });
-  },[rotateSeq,p,refresh]);
-
   function cycle(){
-    if(!p.pieces.length)return;
-    const n=(index+1)%p.pieces.length;
-    set(n);p.previewPiece(n);refresh();
+    p.cycle();refresh();
   }
   return <div className="command-strip paving">
     <div className="task">
       <Route/>
       <div>
         <strong>
-          {count?count+' tile'+(count>1?'s':'')+' left':'Road ready'}
+          {preview?preview.label+' · '+(preview.tiles.length-p.road.length)+' / '+count+' tiles':count?count+' tile'+(count>1?'s':'')+' left':'Road ready'}
           {preview&&gain>0&&<em className="cov-badge">+{gain} turret coverage</em>}
         </strong>
         <span>
           {p.warning||(!count?'Confirm to push the Hellgate back & reclaim territory.':
-            preview?preview.label+' · '+(index+1)+' / '+p.pieces.length+' (press R to rotate)':
+            preview?'Rotate '+(index+1)+' / '+p.pieces.length+' or draw from the portal.':
             p.detours.size?'Tap a gold pair to fold a U-bend.':
             shrouded?'Extend toward pulsing radar blips in the fog to reclaim salvage!':'Draw from the portal or preview & rotate a piece.')}
         </span>
@@ -127,23 +111,22 @@ export function FrontierRoad({r,p,done,refresh,rotateSeq}:{r:Run;p:FrontierPlan;
     <div className="cmd-buttons">
       <IconBtn label="Cancel road" icon={X} action={()=>{p.cancel();done()}}/>
       <button className="icon-btn" aria-label="Undo tile" disabled={!p.undoable} onClick={()=>{p.undo();refresh()}}><Undo2/></button>
-      {p.pieces.length>0&&<button className="ghost-action" onClick={cycle}><RotateCcw/>{preview?'Rotate':'Preview'}<kbd>R</kbd></button>}
-      {preview?<button className="primary" onClick={()=>{p.addPiece(index);audio.cue('build');refresh()}}><CornerDownLeft/>Add {preview.label}</button>:
-      <button className="primary" onClick={()=>{if(p.lock()){audio.cue('build');done()}}}><Check/>Confirm</button>}
+      {p.pieces.length>0&&<button className="ghost-action" onClick={cycle} disabled={!!preview&&p.pieces.length===1}><RotateCcw/>{preview?'Rotate':'Preview'}<kbd>R</kbd></button>}
+      <button className="primary" disabled={!preview&&!p.resettable} onClick={()=>{if(p.confirmPiece()){audio.cue('build');done()}}}><Check/>Confirm</button>
     </div>
   </div>;
 }
 
 type Controls={
-  r:Run;focus:Focus;auto:boolean;showCards:()=>void;confirm:()=>void;rotateSeq:number;
+  r:Run;focus:Focus;auto:boolean;showCards:()=>void;confirm:()=>void;
   clear:()=>void;refresh:()=>void;forecast:()=>void;start:()=>void;power:(i:number)=>void;
 };
-export function FrontierOrders({r,focus,auto,showCards,confirm,rotateSeq,clear,refresh,forecast,start,power}:Controls){
+export function FrontierOrders({r,focus,auto,showCards,confirm,clear,refresh,forecast,start,power}:Controls){
   const f=r.frontier!,p=f.plan;
   const id=focus.gun,at=focus.pad;
   const stock=p.budget-p.road.length;
   const build=r.phase==='build';
-  if(p.editing)return <FrontierRoad r={r} p={p} done={clear} refresh={refresh} rotateSeq={rotateSeq}/>;
+  if(p.editing)return <FrontierRoad r={r} p={p} done={clear} refresh={refresh}/>;
   if(f.flying)return <div className="command-strip dropping"><PackageOpen/> Wave {r.wave} clear &nbsp; / &nbsp; Dropship releasing 3 supply crates…</div>;
   if(id>=0){
     const item=reward(id),tech=id>MINE;
@@ -169,14 +152,14 @@ export function FrontierOrders({r,focus,auto,showCards,confirm,rotateSeq,clear,r
     </button>
     {build?<div className="cmd-buttons">
       {f.drafting?<button className="primary" onClick={showCards}><PackageOpen/>Supply drop</button>:<>
-        {stock>0&&<button className="ghost-action extend" disabled={!p.expandable} onClick={()=>{clear();p.edit();refresh()}}
+        {stock>0&&<button className="ghost-action extend" disabled={!p.expandable} onClick={()=>{clear();if(p.edit())p.previewPiece(0);refresh()}}
           title={shrouded?shrouded+' Martian salvage signals remain in the fog':undefined}>
           <Route/>{p.expandable?'Extend road':'No space'}<b>+{stock}</b>
           {shrouded>0&&p.expandable&&<Radar className="radar-pip" size={14}/>}
         </button>}
         <button className="primary" onClick={start}><Swords/>Start wave {auto&&!!r.wave?Math.ceil(r.countdown):''}</button>
       </>}
-    </div>:<div className="cmd-buttons abilities">
+    </div>:r.operation?.blackout?<label>Powers offline</label>:<div className="cmd-buttons abilities">
       {powers.map((a,i)=><button className={'ghost-action'+((i===0?focus.target:r.boost>0)?' active':'')} aria-label={a.name} title={a.desc} disabled={!!r.charge[i]} key={i} onClick={()=>power(i)}>
         {i?<Zap/>:<Crosshair/>}<span>{i?'Overdrive':focus.target?'Cancel':'Orbital'}</span>
         <em>{i&&r.boost>0?Math.ceil(r.boost)+'s':r.charge[i]>0?Math.ceil(r.charge[i])+'s':a.key}</em>

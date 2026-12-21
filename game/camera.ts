@@ -106,7 +106,7 @@ export class Camera {
     const f=r.frontier!,p=f.plan;
     const points=[...p.road.map(i=>sites[i]),...r.towers];
     if(p.editing){
-      for(const i of p.revealed)points.push(sites[i]);
+      for(const i of p.editArea)points.push(sites[i]);
     }else if(f.drafting||f.moving){
       for(const i of p.free.keys())points.push(sites[i]);
     }
@@ -118,7 +118,7 @@ export class Camera {
     const bound=(d:number,space:number)=>space>=0?space/2:clamp(d,space,0);
     const x=bound(this.pan?.x??w/2-(left+W)*.5*scale,w-W*scale);
     const y=bound(this.pan?.y??h/2-(top+bottom)*.5*scale,h-H*scale);
-    const factor=!this.scale||this.pan||this.pinch||p.editing?1:1-Math.exp(-dt*10);
+    const factor=!this.scale||this.pan||this.pinch?1:p.editing&&p.drawing?0:1-Math.exp(-dt*12);
     this.x+=(x-this.x)*factor;
     this.y+=(y-this.y)*factor;
     this.scale+=(scale-this.scale)*factor;

@@ -14,6 +14,9 @@ type Piece={label:string;tiles:number[]};
 
 export class FrontierPlan extends Plan {
   pieces:Piece[]=[];
+  pieceIndex=-1;
+  drawing=false;
+  editArea=new Set<number>();
   private area?:{road:number[];cells:Set<number>};
 
   constructor(run:Run){
@@ -27,7 +30,7 @@ export class FrontierPlan extends Plan {
   }
   get budget(){
     const b=this.run.bonuses;
-    return Math.min(24+b.roadCapBonus,this.map.start.length+this.run.cleared*2+b.startingRoadBonus);
+    return Math.min(this.run.operation?.cap??24+b.roadCapBonus,this.map.start.length+this.run.cleared*2+b.startingRoadBonus);
   }
   get resettable(){return this.road.length>this.saved.length}
   get finished(){return !this.editing||this.road.length>=this.budget}
@@ -94,10 +97,31 @@ export class FrontierPlan extends Plan {
     return adjacent(this.end).some(i=>!used.has(i))||
       (this.road.length+2<=this.budget&&this.bends(0).size>0);
   }
-  edit(){return this.expandable&&super.edit()}
+  edit(){
+    if(!this.expandable||!super.edit())return false;
+    // Keep the same framing while a finger is drawing. Include space for
+    // banked tiles, even those not surveyed until the next segment lands.
+    this.editArea=new Set(this.revealed);
+    for(let i=2;i<this.budget-this.road.length;i++){
+      for(const id of [...this.editArea])for(const n of adjacent(id))this.editArea.add(n);
+    }
+    return true;
+  }
+  get piece(){return this.pieces[this.pieceIndex]}
+  cycle(){
+    if(this.pieces.length)this.previewPiece((this.pieceIndex+1)%this.pieces.length);
+  }
+  confirmPiece(){
+    if(this.piece&&!this.addPiece(this.pieceIndex))return false;
+    return this.resettable&&this.lock();
+  }
+  highlight(to:number){
+    if(!this.piece)super.highlight(to);
+  }
   reset(){return this.open&&this.editing&&this.resettable&&this.change(this.saved.slice())}
   update(){
     this.map.entry={...sites[this.end]};
+    this.pieceIndex=-1;
     this.pieces=[];
     super.update();
   }
@@ -127,6 +151,7 @@ export class FrontierPlan extends Plan {
   }
   previewPiece(index:number){
     const piece=this.pieces[index];
+    this.pieceIndex=piece?index:-1;
     this.hover=piece?-2:-1;
     this.preview=piece?this.trace(piece.tiles):[];
   }

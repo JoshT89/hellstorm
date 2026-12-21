@@ -94,6 +94,7 @@ export const powers = [
 export const defaults = {sound:true, music:true, classical:false, gore:true, shake:true, auto:false};
 export type Options = typeof defaults;
 export type Profile = {
+  career?:import('./career').Career;
   stars:number[]; best:number[]; routeBest:number[]; frontierBest:number[];
   frontier:boolean; custom:boolean; options:Options; difficulty:number;
   intel:number; research:ResearchLevels; useResearch:boolean; totalKills:number;

@@ -3,10 +3,12 @@ import {Plan,minimum,radius} from "./planning";
 import {sites} from "./route";
 import {FrontierPlan} from "./frontier-plan";
 import {Frontier,encounters} from "./frontier";
+import {operations,proficiency,type Loadout} from "./career";
 import {computeResearch,type ResearchBonuses,type ResearchLevels} from "./research";
 
 export type Sound = "boom"|"click"|"build"|"alarm"|"wave"|"win"|"lose"|"power"|"supply"|"deal";
 export type Unit = Point & {
+  pushes?:number;
   id:number; kind:number; hp:number; max:number; dist:number; face:number;
   slow:number; burn:number; burnDps:number; acid:number; flash:number; age:number; pulse:number; spawned:boolean;
   mutated?:boolean;
@@ -71,7 +73,8 @@ export class Run {
   listener?:CombatListener;
   plan?:Plan;
   frontier?:Frontier;
-  constructor(public mission:number,public endless:boolean,public difficulty:number,custom=false,frontier=false,seed=Math.random()*4294967296,research?:ResearchLevels) {
+  get operation(){return this.loadout?.operation===undefined?undefined:operations[this.loadout.operation]}
+  constructor(public mission:number,public endless:boolean,public difficulty:number,custom=false,frontier=false,seed=Math.random()*4294967296,research?:ResearchLevels,public loadout?:Loadout) {
     this.bonuses=computeResearch(research);
     this.maxLives=20+this.bonuses.bunkerBonus;
     this.lives=this.maxLives;
@@ -86,11 +89,13 @@ export class Run {
     });
     if(frontier){
       this.map={...this.map,waves:encounters(this.map.waves,mission)};
+      const op=this.operation;
+      if(op)this.map={...this.map,waves:op.groups,name:op.name,ending:'Challenge clear. '+guns[op.gun].name+' is available in the Armoury.'};
       this.pads=sites;
       this.plan=new FrontierPlan(this);
       this.route=this.plan.line;
       this.build([18,47,39][mission],0);
-      this.money=[110,50,15][difficulty]+this.bonuses.startCredits;
+      this.money=[110,50,15][difficulty]+this.bonuses.startCredits+(op?90:0);
       this.frontier=new Frontier(this,seed);
       this.refreshSynergies();
     }else if(custom){
@@ -119,7 +124,11 @@ export class Run {
     const n=Math.max(0,this.wave-1);
     if(this.frontier){
       const growth=this.endless?1.147**n:1.117**n;
-      return (.88+this.mission*.14)*growth*[.76,1,1.34][this.difficulty];
+      const op=this.operation;
+      // Short challenges reach their peak earlier. Blackout lacks both
+      // emergency powers, so leave room to respond with turret upgrades.
+      const pressure=op?(op.blackout?.82:1+n*(op.boss?.04:op.cap?.085:.145)):1;
+      return (.88+this.mission*.14)*growth*[.76,1,1.34][this.difficulty]*pressure;
     }
     const curve=this.endless?1.123**n:(1+this.mission*.26)*1.107**n;
     return curve*[.69,1,1.42][this.difficulty];
@@ -140,7 +149,7 @@ export class Run {
     }
     const rBonus=this.bonuses.damageMult-1;
     for(const t of this.towers){
-      t.researchBonus=rBonus;
+      t.researchBonus=rBonus+proficiency(this.loadout?.mastery[t.kind])*.04;
       t.linkedPair=paired.has(t.pad);
       t.linkHaste=t.linkedPair?this.bonuses.linkHasteBonus:0;
     }
@@ -221,7 +230,7 @@ export class Run {
     if(Math.abs(a.x-b.x)>8)e.face=b.x>a.x?1:-1;
   }
   spawn(kind:number,dist=0,spawned=false){
-    const bossMultiplier=this.frontier?1.9+.35*this.mission:1.25+.31*this.mission;
+    const bossMultiplier=this.operation?.boss??(this.frontier?(1.9+.35*this.mission)*(this.difficulty===0?.74:1):1.25+.31*this.mission);
     const hp=Math.round(foes[kind].hp*(kind>=9&&!this.endless ? bossMultiplier*[.69,1,1.42][this.difficulty] : this.scale));
     const e:Unit={kind,id:++this.id,x:0,y:0,hp,max:hp,dist,face:1,slow:0,burn:0,burnDps:0,acid:0,age:0,pulse:0,flash:0,spawned};
     this.position(e);
@@ -268,7 +277,7 @@ export class Run {
     if(e.kind===4)for(const back of [0,51])this.spawn(0,Math.max(0,e.dist-back),true);
   }
   activate(index:number,pos?:Point){
-    if(this.phase!=="wave"||this.charge[index]!==0)return false;
+    if(this.phase!=="wave"||this.charge[index]!==0||this.operation?.blackout)return false;
     if(index===0){
       if(!pos)return false;
       this.shake=15;
@@ -332,7 +341,8 @@ export class Run {
       case 8:for(const e of candidates.slice(0,4)){if(e!==first)targets.push(e);this.hit(e,power,t)}break;
       case 9:for(const e of blast(125)){
         this.hit(e,power,t,true);
-        if(e.hp>0&&e.kind<9&&e.kind!==3){
+        if(e.hp>0&&e.kind<9&&e.kind!==3&&(e.pushes??0)<5){
+          e.pushes=(e.pushes??0)+1;
           e.dist=Math.max(0,e.dist-78);
           this.position(e);
         }
@@ -370,7 +380,7 @@ export class Run {
       const minion=this.spawn(k===10?1:7,summonDist,true);
       this.scars.push({x:minion.x,y:minion.y,kind:"rift",left:5.5,duration:5.5,radius:96,seed:++this.id});
     }
-    let speed=foes[k].speed;
+    let speed=foes[k].speed*(k===1?this.operation?.speed??1:1);
     if(k===9&&e.age%5>3.8&&e.age%5<=3.8+dt){
       this.listener?.creature(e,"skill",this.time);
       // Seismic Slam cracks the terrain and briefly EMP-stuns the nearest turret in Frontier.

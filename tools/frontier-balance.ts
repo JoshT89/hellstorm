@@ -1,5 +1,6 @@
 // Reproducible input-only playthroughs. Run with tsx tools/frontier-balance.ts [seedCount].
 import {Run,distance,stats} from '../game/sim';
+import type {Loadout} from '../game/career';
 import {levels,missions} from '../game/data';
 import {adjacent,sites} from '../game/route';
 import {radius,minimum} from '../game/planning';
@@ -64,8 +65,8 @@ function plan(r:Run,strong:boolean){
   if(r.phase!=='wave')throw Error('Could not launch');
 }
 
-export function playFrontier(mission:number,difficulty:number,seed:number,strong=true){
-  const r=new Run(mission,false,difficulty,true,true,seed);
+export function playFrontier(mission:number,difficulty:number,seed:number,strong=true,loadout?:Loadout){
+  const r=new Run(mission,false,difficulty,true,true,seed,undefined,loadout);
   for(let i=0;i<60000&&!r.complete;i++){
     if(r.phase==='build'&&!r.frontier!.flying)plan(r,strong);
     // Check powers at human reaction speed, saving overdrive for the boss.

@@ -1,0 +1,97 @@
+/* Campaign drop deck and persistent armaments */
+.ops-room {max-width:1080px}
+.ops-heading {margin:18px 0;gap:12px}
+.ops-heading h1 {font-size:clamp(34px,4.6vw,68px)}
+.ops-room .brief-rd {display:flex;align-items:center;gap:8px}
+.ops-room .brief-rd svg,.ops-heading label,.op-news {color:var(--gold)}
+.career-line,.loadout-bar,.loadout-bar>span,.gun-title {display:flex;align-items:center}
+.career-line {gap:12px 24px;flex-wrap:wrap;color:#dad6d4;font-size:16px}
+.career-line b {color:var(--gold);font-size:19px}
+.loadout-bar {padding:6px 16px;gap:16px;margin-top:14px;width:100%;justify-content:space-between;background:#18171bbf;border:1px solid #765949;font-size:20px}
+.loadout-bar>span:first-child {display:block;text-align:left}
+.loadout-bar small {display:block;font-size:10px;color:var(--gold);margin-bottom:3px}
+.loadout-bar:hover {border-color:var(--hot)}
+.weapon-strip {flex:1;justify-content:center;gap:3%}
+.weapon-strip .sprite {height:clamp(35px,6dvh,62px);width:min(13%,65px)}
+.loadout-bar span:last-child {gap:8px;color:var(--gold)}
+.briefing .brief {margin-top:14px}
+.deck-slots,.weapon-list,.store-grid,.op-grid {display:grid;gap:10px}
+.deck-slots {grid-template-columns:repeat(6,minmax(0,1fr));margin-top:14px}
+.deck-slots button,.weapon-list button,.op-grid button {border:1px solid #574945;background:linear-gradient(150deg,#343032,#121215);position:relative;display:grid;place-items:center;gap:3px;padding:10px;font-size:17px}
+.deck-slots button:nth-child(-n+3){border-top:3px solid var(--gold)}
+.deck-slots button small,.weapon-list svg {position:absolute;top:6px;left:7px;font:500 11px var(--mono);color:var(--gold);width:17px;height:17px}
+.ops-room button[aria-pressed=true],.ops-room button[aria-pressed]:hover {border-color:#ff7441;box-shadow:inset 0 0 0 1px #ff7441,inset 0 0 42px #ff481d36}
+.ops-room button[aria-pressed=true] b {color:#ffab6d}
+.deck-slots .sprite {height:clamp(52px,8dvh,90px)}
+.store-grid {grid-template-columns:1.4fr 1fr;gap:18px;margin-top:18px}
+.weapon-list {grid-template-columns:repeat(4,minmax(0,1fr))}
+.weapon-list button {padding:8px 2px 6px}
+.weapon-list .sprite {height:clamp(46px,7.4dvh,80px)}
+.locked .sprite {filter:grayscale(.85) brightness(.64)}
+.locked svg {color:#e5d6c9}
+.notches {display:flex;gap:3px;width:44%;margin-top:5px}
+.notches i {background:#554846;flex:1;height:3px;transform:skew(-25deg)}
+.notches i.done {background:var(--gold)}
+.gun-dossier {display:flex;flex-direction:column;align-self:stretch;gap:16px;justify-content:center;min-width:0}
+.gun-title {gap:14px}
+.gun-title h2 {font-size:clamp(26px,3vw,42px);margin-top:4px}
+.gun-title .sprite {width:25%;height:88px}
+.gun-dossier p {margin:0;line-height:1.22}
+.gun-dossier .primary {gap:6px;font-size:20px}
+.gun-progress {display:grid;gap:6px;font-size:15px;padding-top:14px;border-top:1px solid var(--line)}
+.gun-progress small {color:var(--gold)}
+.gun-progress progress {accent-color:var(--hot);width:100%;height:10px}
+.op-grid {grid-template-columns:repeat(3,minmax(0,1fr));margin-top:26px}
+.op-grid button {text-align:left;place-items:start;align-content:center;min-height:clamp(145px,21dvh,215px);background-size:cover;background-position:center;padding:6%;isolation:isolate;overflow:hidden}
+.op-grid .sprite {position:absolute;right:-8%;top:4%;width:54%;height:92%;transform:scaleX(-1);z-index:-1}
+.op-grid button b {font-size:clamp(20px,2.15vw,31px);margin:7px 0;max-width:65%;text-shadow:1px 2px 4px #000}
+.op-grid button small {color:#ffe9d8;font-size:11px}
+.op-grid button span:not(.sprite) {font-size:16px;color:var(--gold)}
+.op-grid .stars {margin-top:12px;gap:4px}
+.op-grid .stars svg {height:15px;width:15px}
+.challenges .brief .primary {gap:6px}
+@media(max-width:900px){
+ .op-grid {grid-template-columns:repeat(2,minmax(0,1fr));margin-top:15px}
+ .store-grid {grid-template-columns:1.25fr 1fr;gap:8px}
+ .gun-dossier {padding:14px}
+ .deck-slots,.weapon-list {gap:5px}
+ .deck-slots button,.weapon-list button {padding:6px 0;font-size:15px}
+ .deck-slots button small,.weapon-list svg {left:2px;top:3px;width:14px;height:14px}
+}
+@media(max-width:675px){
+ .store-grid {grid-template-columns:1fr}
+ .ops-heading {margin:10px 0;flex-wrap:wrap}
+ .deck-slots button {font-size:clamp(10px,2.85vw,15px)}
+ .deck-slots button small {font-size:8px}
+ .deck-slots .sprite {height:11vw}
+ .career-line {font-size:13px;gap:4px 10px}
+ .career-line b {font-size:14px}
+ .ops-room p {font-size:15px}
+ .gun-dossier,.gun-progress {gap:6px}
+ .gun-title .sprite {height:52px;width:52px}
+ .gun-dossier .primary {min-height:42px}
+ .gun-progress {padding-top:6px}
+ .op-grid {gap:6px}
+ .op-grid button {min-height:116px;padding:10px}
+ .op-grid button small {font-size:9px;letter-spacing:0}
+ .op-grid button b {font-size:19px;margin:3px 0}
+ .op-grid .stars {margin-top:4px}
+ .op-grid button span:not(.sprite) {font-size:13px}
+ .loadout-bar {gap:6px;padding:6px 8px;font-size:15px}
+ .loadout-bar span:last-child {gap:0}
+ .loadout-bar svg {width:16px}
+ .loadout-bar small {display:none}
+ .weapon-strip {gap:1%}
+ .weapon-strip .sprite {width:16%;height:33px}
+ .briefing .mode-choice .tabs button {font-size:14px;white-space:nowrap;padding:9px 4px}
+ .mode-choice .tabs button:first-child {flex:1}
+ .mode-choice .tabs button:nth-child(2) {flex:1.65}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .home .front {width:min(45vw,70dvh)}
+ .home .menu button {height:11.2cqw;min-height:0}
+}
+@media(orientation:portrait) and (max-height:680px){
+ .home .front {width:min(82vw,48dvh)}
+ .home .menu button {height:12cqw;min-height:32px}
+}

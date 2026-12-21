@@ -29,20 +29,21 @@ export function RoadGrid({plan,refresh}:Props){
         if(!e.isPrimary||e.button!==0)return;
         const at=index(e);
         e.currentTarget.setPointerCapture(e.pointerId);
+        if(frontier){plan.drawing=true;plan.previewPiece(-1)}
         pave(at);
         drag.current={id:e.pointerId,at,done:plan.finished};
       }}
       onPointerMove={e=>{
         const i=index(e),d=drag.current;
         if(!d){plan.highlight(i);return}
-        if(d.id!==e.pointerId||d.done||i<0||d.at===i)return;
+        if(d.id!==e.pointerId||(!frontier&&d.done)||i<0||d.at===i)return;
         d.at=i;
         if(plan.road.includes(i)&&(frontier?plan.road[1]:plan.road.at(-2))!==i)return;
         pave(i);
         d.done=plan.finished;
       }}
       onPointerLeave={()=>plan.highlight(-1)}
-      onLostPointerCapture={()=>{drag.current=null;plan.highlight(-1)}}
+      onLostPointerCapture={()=>{drag.current=null;if(frontier)plan.drawing=false;plan.highlight(-1)}}
       onClick={e=>e.stopPropagation()}>
       {sites.map((_,i)=>{
         const name=plan.map.goal===i?(frontier?'Bunker':'Finish at bunker'):plan.map.blocked.includes(i)?'Rock':

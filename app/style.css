@@ -1,6 +1,7 @@
 @import './battle.css';
 @import './route.css';
 @import './frontier.css';
+@import './armoury.css';
 
 :root{color-scheme:dark;--ink:#100f10;--ivory:#fff2d8;--hot:#ff4922;--gold:#ffd25c;--smoke:#aeaaa5;--line:#494442;--heading:"Barlow Condensed",Impact,sans-serif;--mono:"IBM Plex Mono",monospace}
 *{box-sizing:border-box}

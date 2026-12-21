@@ -8,17 +8,20 @@ import {Back, Cost, IconBtn, MusicModeBtn, Primary, Settings, Sprite, Stars} fro
 import {Battle} from './battle';
 import {Showcase} from './showcase';
 import {ResearchLab} from './research-lab';
-import {awardIntel,nextCost,rankOf,researchNodes,spentIntel,type ResearchId} from '../game/research';
+import {nextCost,rankOf,researchNodes,spentIntel,type ResearchId} from '../game/research';
+import {bank,career,operations,prepare,type Checkpoint} from '../game/career';
+import {Armoury,Challenges,LoadoutBar} from './armoury';
 import {artillery} from '../game/supply';
 import {radius,minimum} from '../game/planning';
 import {encounters} from '../game/frontier';
 
 const saveKey="hellfront.2089.v1";
-type Screen='home'|'campaign'|'endless'|'research'|'codex'|'settings'|'battle';
+type Screen='home'|'campaign'|'endless'|'research'|'codex'|'settings'|'battle'|'armoury'|'challenges';
 const buttons=[
   {label:'Campaign',Icon:Play,to:'campaign'},
   {label:'Endless mode',Icon:Loop,to:'endless'},
-  {label:'Research lab',Icon:Cpu,to:'research'},
+  {label:'Challenges',Icon:Swords,to:'challenges'},
+  {label:'Armoury',Icon:Cpu,to:'armoury'},
   {label:'Codex',Icon:BookOpen,to:'codex'},
   {label:'Settings',Icon:Cog,to:'settings'}
 ] as const;
@@ -51,7 +54,8 @@ function Codex({back,gore,custom}:{back:()=>void;gore:boolean;custom:boolean}){
     </div>
   </section>
 }
-function Briefing({save,endless,selected,select,difficulty,mode,toggleResearch,openResearch,go,back}:{
+function Briefing({save,endless,selected,select,difficulty,mode,toggleResearch,openResearch,edit,go,back}:{
+  edit:()=>void;
   save:Profile;endless:boolean;selected:number;select:(i:number)=>void;difficulty:(i:number)=>void;
   mode:(custom:boolean,frontier?:boolean)=>void;toggleResearch:()=>void;openResearch:()=>void;go:()=>void;back:()=>void;
 }){
@@ -88,11 +92,12 @@ function Briefing({save,endless,selected,select,difficulty,mode,toggleResearch,o
         <button aria-pressed={!save.frontier&&save.custom} className={!save.frontier&&save.custom?'on':''} onClick={()=>mode(true)}>Build your route</button>
         <button aria-pressed={!save.frontier&&!save.custom} className={!save.frontier&&!save.custom?'on':''} onClick={()=>mode(false)}>Classic</button>
       </div>
-      <p>{save.frontier?'Dropship delivers 3 crates each level. Extend the road to push the Hellgate back & reclaim Martian salvage.':save.custom?'Shape the road between waves. Connect artillery to your front line.':'Use a fixed road and build any weapon on the marked pads.'}</p>
-      {invested>0&&<button className={'rd-toggle'+(save.useResearch?' on':'')} onClick={toggleResearch}>
+      <p>{save.frontier?'Choose a drop each level. Extend the road to push the portal back and reclaim salvage.':save.custom?'Shape the road between waves. Connect artillery to your front line.':'Use a fixed road and build any weapon on the marked pads.'}</p>
+      {(invested>0||career(save).mastery.some(n=>n>=3))&&<button className={'rd-toggle'+(save.useResearch?' on':'')} onClick={toggleResearch}>
         <Cpu size={15}/>R&amp;D {save.useResearch?'Active':'Off'}
       </button>}
     </div>
+    {save.frontier&&<LoadoutBar save={save} open={edit}/>}
     <div className="brief slab">
       <div><label><Shield/>{endless?'Survival orders':'Mission brief'}</label>
         <p>{endless?'Hold '+m.name+' for as many waves as you can. A boss arrives every fifth wave. Each breach costs integrity. One boss through the gate ends the run.':m.story}</p>
@@ -105,6 +110,10 @@ function Briefing({save,endless,selected,select,difficulty,mode,toggleResearch,o
 export default function Game(){
   const [screen,show]=useState<Screen>("home"),[save,set]=useState(fresh),[loaded,ready]=useState(false);
   const [selected,select]=useState(0),[endless,loop]=useState(false),[session,restart]=useState(0);
+  const [challenge,choose]=useState(0),[op,operation]=useState<number>();
+  const [origin,from]=useState<Screen>('home'),[labOrigin,labFrom]=useState<Screen>('home');
+  function edit(){from(screen==='battle'?'home':screen);show('armoury')}
+  function lab(){labFrom(screen==='battle'?'home':screen);show('research')}
   const [full,fullscreen]=useState(false),[storage,stored]=useState(true);
   useEffect(()=>{
     try{
@@ -150,25 +159,18 @@ export default function Game(){
     });
   }
   function open(to:Screen){
+    if(to==='armoury'){edit();return}
     if(to==="endless"||to==="campaign"){
       loop(to==="endless");
       select(to==="endless"?0:Math.min(2,save.stars.filter(Boolean).length));
     }
     show(to);
   }
-  function deploy(i:number){select(i);restart(n=>n+1);show("battle")}
-  function record(stars:number,cleared:number,kills:number,won:boolean,reclaimed:number){
-    const earned=awardIntel({cleared,kills,won,stars,difficulty:save.difficulty,endless,reclaimed});
-    set(prev=>{
-      const s={...prev,stars:[...prev.stars],best:[...prev.best],routeBest:[...prev.routeBest],frontierBest:[...prev.frontierBest]};
-      const scores=s.frontier?s.frontierBest:s.custom?s.routeBest:s.best;
-      if(endless)scores[selected]=Math.max(scores[selected],cleared);
-      else s.stars[selected]=Math.max(s.stars[selected],stars);
-      s.intel=(s.intel??0)+earned;
-      s.totalKills=(s.totalKills??0)+kills;
-      return s;
-    });
-    return earned;
+  function deploy(i:number,trial?:number){operation(trial);select(i);restart(n=>n+1);show("battle")}
+  function record(run:Checkpoint,prev?:Checkpoint){
+    const next=bank(save,run,prev);
+    set(next.save);
+    return next.gains;
   }
   const canAffordRD=researchNodes.some(n=>{
     const c=nextCost(save.research,n.id);
@@ -186,11 +188,11 @@ export default function Game(){
         <nav className="menu">{buttons.map(({label,Icon,to},i)=>
           <button onClick={()=>open(to)} key={to} className={i===0?'start':''}>
             <Icon className="menu-icon" fill={i===0?'currentColor':'none'}/>{label}
-            {to==='research'&&canAffordRD&&<span className="menu-pip">{save.intel}</span>}
-            {i===0?<ChevronsRight strokeWidth={3.5}/>:<i/>}
+            {to==='armoury'&&canAffordRD&&<span className="menu-pip">{save.intel}</span>}
+            {i===0?<ChevronsRight strokeWidth={3.5}/>:to==='armoury'&&canAffordRD?null:<i/>}
           </button>)}</nav>
       </div>
-      <div className="version"><i/>V.3.0 · Hellfront Frontier</div>
+      <div className="version"><i/>V.4.0 · Hellfront Frontier</div>
       <div className="utilities">
         <MusicModeBtn classical={save.options.classical} toggle={()=>{
           set(prev=>({...prev,options:{...prev.options,music:true,classical:!prev.options.classical}}));
@@ -202,10 +204,12 @@ export default function Game(){
       </div>
     </>}
     {screen==="settings"&&<Settings options={save.options} toggle={toggle} close={home}/>}
-    {screen==="research"&&<ResearchLab intel={save.intel} research={save.research} totalKills={save.totalKills} buy={buyResearch} reset={resetResearch} back={home}/>}
+    {screen==="research"&&<ResearchLab intel={save.intel} research={save.research} totalKills={save.totalKills} buy={buyResearch} reset={resetResearch} back={()=>show(labOrigin)}/>}
+    {screen==="armoury"&&<Armoury save={save} back={()=>show(origin)} research={lab} change={deck=>set({...save,career:{...career(save),deck}})} challenge={n=>{choose(n);show('challenges')}}/>}
+    {screen==="challenges"&&<Challenges save={save} back={home} edit={edit} selected={challenge} choose={choose} difficulty={difficulty=>set({...save,difficulty})} start={()=>{loop(false);deploy(operations[challenge].map,challenge)}}/>}
     {screen==="codex"&&<Codex back={home} gore={save.options.gore} custom={save.custom||save.frontier}/>}
-    {(screen==="campaign"||screen==="endless")&&<Briefing endless={endless} selected={selected} select={select} difficulty={difficulty=>set({...save,difficulty})} mode={(custom,frontier=false)=>set({...save,custom,frontier})} toggleResearch={()=>set(prev=>({...prev,useResearch:!prev.useResearch}))} openResearch={()=>show("research")} go={()=>deploy(selected)} save={save} back={home}/>}
-    {screen==="battle"&&<Battle frontier={save.frontier} custom={save.custom} key={session} mission={selected} endless={endless} difficulty={save.difficulty} options={save.options} research={save.useResearch?save.research:undefined} toggle={toggle} deploy={deploy} record={record} home={home} missions={()=>open(endless?"endless":"campaign")} openResearch={()=>show("research")}/>}
+    {(screen==="campaign"||screen==="endless")&&<Briefing endless={endless} selected={selected} select={select} difficulty={difficulty=>set({...save,difficulty})} mode={(custom,frontier=false)=>set({...save,custom,frontier})} toggleResearch={()=>set(prev=>({...prev,useResearch:!prev.useResearch}))} openResearch={lab} edit={edit} go={()=>deploy(selected)} save={save} back={home}/>}
+    {screen==="battle"&&<Battle frontier={op!==undefined||save.frontier} custom={save.custom} key={session} mission={selected} endless={endless} difficulty={save.difficulty} options={save.options} research={save.useResearch?save.research:undefined} loadout={op!==undefined||save.frontier?prepare(save,op):undefined} toggle={toggle} deploy={i=>deploy(i,op)} record={record} home={home} missions={()=>open(op!==undefined?'challenges':endless?"endless":"campaign")} openResearch={lab} edit={edit}/>}
     {!storage&&<small className="no-store">Local saving unavailable</small>}
   </main>
 }

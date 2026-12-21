@@ -66,6 +66,7 @@ export function encounters(story:Group[][],mission:number):Group[][]{
 }
 
 export class Frontier {
+  news:string[]=[];
   mines:number[]=[];
   spent=new Set<number>();
   landmarks:Landmark[];
@@ -100,7 +101,7 @@ export class Frontier {
   get minePads(){return this.plan.road.slice(1,-1).filter(i=>!this.mines.includes(i))}
   get ambush(){
     const line=this.r.route;
-    if(this.r.number%4||this.plan.road.length<4||this.r.complete)return null;
+    if((this.r.number%4&&!this.r.operation?.ambush)||this.plan.road.length<4||this.r.complete)return null;
     return line.find(p=>p.dist>=line[line.length-1].dist*.43)??null;
   }
   refreshBuffs(){
@@ -120,6 +121,7 @@ export class Frontier {
   private pool(){
     const choices:number[]=[];
     for(let i=0;i<guns.length;i++){
+      if(this.r.loadout&&!this.r.loadout.deck.includes(i))continue;
       if([...this.plan.free.keys()].some(pad=>this.plan.allows(pad,i)))choices.push(i);
     }
     if(this.minePads.length)choices.push(MINE);
@@ -141,7 +143,7 @@ export class Frontier {
     const front=(id:number)=>accepts(id,'front');
     const rear=(id:number)=>artillery.includes(id);
     if(!this.r.wave&&!old.length){
-      for(const kind of [1,2,3])take(id=>id===kind);
+      for(const kind of this.r.loadout?.deck.slice(0,3)??[1,2,3])take(id=>id===kind);
     }else{
       const priority=this.r.lives<=12?REPAIR:this.r.wave===1?MINE:-1;
       take(id=>front(id)&&fresh.includes(id));
