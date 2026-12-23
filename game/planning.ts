@@ -5,7 +5,7 @@ import {guns} from "./data";
 
 // Frontline reach rewards wrapping the road around a tower. A rear gun
 // exchanges that easy placement for enough reach to fire over the first row.
-const reach=[256,223,490,256,201,636,254,286,480,253,206,290];
+const reach=[256,223,490,256,201,636,254,286,480,253,206,290,318,224];
 export const radius=(kind:number,custom:boolean)=>custom?reach[kind]:guns[kind].range;
 export const minimum=(kind:number,custom:boolean)=>custom&&kind===2?242:0;
 export const square=(i:number)=>String.fromCharCode(65+i%10)+(1+Math.floor(i/10));

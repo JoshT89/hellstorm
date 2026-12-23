@@ -124,7 +124,7 @@ test('supply drop categories and live insights cover Weapons, Engineering and Te
     const text = cardInsight(r, id);
     assert.ok(text.length > 8, `Expected useful insight for card ${id}`);
   }
-  assert.equal(guns.length, 12);
+  assert.equal(guns.length, 14);
 });
 
 test('demons targeted lethally by Barrage keep moving naturally until missiles impact', () => {

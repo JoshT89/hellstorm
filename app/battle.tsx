@@ -4,7 +4,8 @@ import { guns, foes, levels, mods, powers, targets, W,H, type Options } from "..
 import {Route,Move,ZoomIn,ZoomOut} from "lucide-react";
 import {LevelMeter,FrontierOrders,SupplyChoice,FieldReport} from "./drops";
 import {Camera} from "../game/camera";
-import {MINE} from "../game/frontier";
+import {MUTATIONS,evolutions} from "../game/expedition";
+import {AMMO,isTrap} from "../game/frontier";
 import type {Checkpoint,Gains,Loadout} from "../game/career";
 import type {ResearchLevels} from "../game/research";
 import {RoadGrid,RoadOrders,RoadTools} from "./route-controls";
@@ -47,13 +48,15 @@ function Upgrade({r,t,close,refresh,move}:{r:Run;t:Tower;close:()=>void;refresh:
       <span><b>{Math.round(t.damage??0).toLocaleString()}</b> dmg</span>
       <span><b>{t.kills}</b> slain</span>
     </div>}
+    {t.crossfire&&<div className="synergy-pill">Crossfire · +18% rate</div>}
+    {t.sightline&&<div className="synergy-pill">Straight lane · +20% damage</div>}
     {t.linkedPair&&<div className="synergy-pill"><Link2 size={13}/>Fire-control linked{t.linkHaste?` (+${Math.round(t.linkHaste*100)}% rate)`:''}</div>}
     {(t.stun??0)>0&&<div className="emp-pill"><AlertTriangle size={13}/>EMP disrupted ({t.stun!.toFixed(1)}s)</div>}
-    <p>{min?"Red marks the blind spot. Green shows where shells can land.":g.desc}</p>
+    <p>{t.kind===2&&'Ground targets only. '}{t.evolution?evolutions[t.kind][t.evolution-1][1]:r.frontier&&t.kind===2?'Avoid the red zone. +25% damage to chilled demons.':min?"Red marks the blind spot. Green shows where shells can land.":g.desc}</p>
     <div className="numbers">{[['Hit',power],['Range',min?min+'–'+range:range],['Rate',(1/delay).toFixed(1)+'/s']].map(([a,b])=><div key={a}><small>{a}</small><strong>{b}</strong></div>)}</div>
     <button className="option" onClick={()=>{t.target=(t.target+1)%4;refresh()}}><Target/>Target <b>{targets[t.target]}</b><ChevronRight/></button>
-    {t.level===3?<label><ChevronsUp/>Max level</label>:(t.level===2?
-      [['Overclock',`Hit ${power}→${nextHeavy.power} · Range ${range}→${nextHeavy.range}`]]:
+    {t.level===3?<label><ChevronsUp/>{t.evolution?evolutions[t.kind][t.evolution-1][0]:"Max level"}</label>:(t.level===2?
+      r.frontier?evolutions[t.kind]:[['Overclock',`Hit ${power}→${nextHeavy.power} · Range ${range}→${nextHeavy.range}`]]:
       [['Heavy',`+90% dmg · Hit ${power}→${nextHeavy.power}`],['Rapid',`+45% rate · ${(1/delay).toFixed(1)}→${(1/nextRapid.delay).toFixed(1)}/s`]]
     ).map(([title,desc],i)=>
       <button key={i} className="option boost" disabled={price>r.money} onClick={()=>{r.upgrade(t,i+1);refresh()}}>
@@ -80,7 +83,8 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
   const [control]=useState(()=>({panel,speed,options,record}));
   useEffect(()=>{Object.assign(control,{panel,speed,options,record})},[control,panel,speed,options,record]);
   const build=r.phase==="build",won=r.phase==="victory",t=r.tower(focus.pad);
-  const drafting=!!f?.drafting&&!f.flying&&!scout&&focus.gun<0;
+  const [dragging,setDragging]=useState(false);
+  const drafting=!!f?.drafting&&!f.flying&&!scout&&(focus.gun<0||dragging);
   const g=guns[inspect>=0?inspect:focus.gun];
   useEffect(()=>{focus.preview=inspect},[focus,inspect]);
   function clear(){
@@ -138,6 +142,24 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
     }else r.activate(1);
     refresh();
   }
+  function dragCard(id:number,e:MouseEvent,end:boolean){
+    if(!f||!canvas.current)return;
+    if(id<0){setDragging(false);showCards();return}
+    if(focus.gun!==id)pick(id);
+    const pt=position(e);
+    let best=91,at=-1;
+    r.pads.forEach((pad,i)=>{
+      const d=Math.hypot(pt.x-pad.x,pt.y-pad.y);
+      if(d<best&&f.canPlace(id,i)){best=d;at=i}
+    });
+    focus.pad=focus.hover=at;
+    setDragging(!end);
+    if(end){
+      if(at<0)showCards();
+      else if(!f.plan.blocksExit(id,at))place();
+      else refresh();
+    }else refresh();
+  }
   function position(e: MouseEvent){
     const rect=canvas.current!.getBoundingClientRect();
     return {x:(e.clientX-rect.left)*W/rect.width,y:(e.clientY-rect.top)*H/rect.height};
@@ -153,8 +175,10 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
   useEffect(()=>{
     function keys(e:KeyboardEvent){
       if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||r.complete)return;
+      if(dragging)return;
       if(e.key==="Escape")escape();
       if(panel)return;
+      if(f?.flying&&e.code==="Space"){e.preventDefault();f.skipFlight();refresh();return}
       if(drafting){
         if(/^[1-3]$/.test(e.key))pick(f!.deck[Number(e.key)-1]);
         if(e.code==='KeyR'){f!.redraw();refresh()}
@@ -221,13 +245,16 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
         paint(c,r,art,focus,options);
         if(now-last>=100){refresh();last=now}
         if((r.complete&&!finishAt)||(!r.complete&&r.cleared>(previous?.cleared??0))){
-          const check:Checkpoint={mission,difficulty,operation:r.loadout?.operation,endless,
+          const check:Checkpoint={mission,difficulty,operation:r.loadout?.operation,tour:r.loadout?.tour,endless,
             mode:f?'frontier':r.plan?'custom':'classic',won:r.phase==='victory',stars:r.stars,
-            kills:r.kills,cleared:r.cleared,reclaimed:f?.reclaimedCount??0,guns:r.towers.map(t=>t.kind)};
+            kills:r.kills,cleared:r.cleared,reclaimed:f?.reclaimedCount??0,guns:r.towers.map(t=>t.kind),contractWon:f?.contractWon};
+          const signal=check.contractWon&&!previous?.contractWon;
           const gains=control.record(check,previous);
           previous=check;
           const news=[...gains.unlocks.map(id=>guns[id].name+' unlocked'),...gains.promotions.map(id=>guns[id].name+' mastery up')];
-          if(f)f.news=news;
+          if(gains.promotion)news.unshift('Promoted to '+gains.promotion);
+          if(signal)news.unshift('Signal secured +30 Intel');
+          if(f){f.news=news;f.goal=gains.goal}
           if(news.length)report(old=>[...new Set([...old,...news])]);
           setEarnedIntel(total=>total+gains.intel);
           if(r.complete){
@@ -278,7 +305,7 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
           {p?.editing?<RoadGrid plan={p} refresh={refresh}/>:r.pads.map(({x,y},i)=>{
             const unit=r.tower(i);
             if(f?(focus.gun>=0?!f.canPlace(focus.gun,i):!unit):p&&!unit&&(!p.free.has(i)||focus.gun>=0&&!p.allows(i,focus.gun)))return null;
-            const site=focus.gun===MINE?'Mine site '+square(i):p?(p.free.get(i)?.type==='rear'?'Rear mount ':'Front mount ')+square(i):'Build on pad '+(i+1);
+            const site=isTrap(focus.gun)?'Trap site '+square(i):p?(p.free.get(i)?.type==='rear'?'Rear mount ':'Front mount ')+square(i):'Build on pad '+(i+1);
             return <button className={'pad'+(unit?' filled':'')} aria-label={unit?guns[unit.kind].name+' level '+unit.level+', '+(p?square(i):'pad '+(i+1)):site} key={i}
               style={{left:x/W*100+'%',top:y/H*100+'%'}}
               onPointerEnter={()=>focus.hover=i} onPointerLeave={()=>focus.hover=-1}
@@ -294,8 +321,13 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
         </div>}
         {f&&<>
           {!p?.editing&&!f.flying&&<IconBtn icon={camera.zoom?ZoomOut:ZoomIn} label={camera.zoom?'Fit map':'Zoom in'} action={()=>{camera.toggle();refresh()}}/>}
-          {!boss&&!r.alert&&!t&&!f.flying&&!p?.editing&&<div className="field-cue">
-            {focus.target?'Tap to strike':camera.zoom?'Drag to pan · Scroll to zoom':f.ambush?'Ambush · Second portal active':!build?remaining+' hostiles left':focus.gun>=0?'':f.drafting?'Inspect a tower':f.plan.expandable?'Push back the portal or bank your tiles':'Tap a tower to upgrade'}
+          {!boss&&!r.alert&&!t&&!f.flying&&<div className={'field-cue'+(f.pressure&&build?' danger':'')}>
+            {f.plan.forkPreview?'Fork · 1 in 3 main-lane troops take the shortcut':
+              p?.editing?(p.warning||f.plan.road.length+' tiles · '+(f.onMission?'Reach ◇ '+square(f.onMission.cell)+' by wave 6 · +30 Intel':'Draw from the portal or rotate')):
+              focus.gun>=0&&f.plan.blocksExit(focus.gun,focus.pad)?'Blocks portal growth · Move or confirm':
+              focus.target?'Tap to strike':focus.gun>=0?focus.gun>=AMMO?'Apply bonus or return to choices':isTrap(focus.gun)?'Choose a ring on the road':rear?'Choose a gold rear mount':'Choose a + beside the road':
+              build&&f.pressure?'Gate burn −'+f.pressure+' HP · Extend to '+f.required+' tiles':
+              build&&f.risk?'Extra '+f.bounty[1]+' × '+foes[f.bounty[0]].name+' · Survive for +95 credits':camera.zoom?'Drag to pan':f.ambush?'Ambush · Second portal active':!build?remaining+' hostiles left':f.drafting?'Inspect a tower':f.elite?MUTATIONS[f.variant].desc:f.plan.expandable?'Extend toward a beacon for salvage':'Tap a tower to upgrade'}
           </div>}
         </>}
       </div>
@@ -312,7 +344,7 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
       </div>}
       {f?t&&<div className={'tower-float'+(t.x<W/2?' opposite':'')}><Upgrade r={r} t={t} close={clear} refresh={refresh} move={relocate}/></div>:p?.editing?<RoadTools plan={p} confirm={confirm}/>:<aside className="arsenal">
         {t?<Upgrade r={r} t={t} close={clear} refresh={refresh}/>:<>
-          <div className="row shop-title"><h3><Swords/>Arsenal</h3>{focus.pad!==-1||focus.gun!==-1||focus.target?<IconBtn icon={X} label="Cancel selection" action={clear}/>:<small>12 units</small>}</div>
+          <div className="row shop-title"><h3><Swords/>Arsenal</h3>{focus.pad!==-1||focus.gun!==-1||focus.target?<IconBtn icon={X} label="Cancel selection" action={clear}/>:<small>{guns.length} units</small>}</div>
           <div className="rack" onMouseLeave={()=>look(-1)}>
             {guns.map((item,i)=><button className={(focus.gun===i?'armed ':'')+(r.money<item.cost?'poor':'')}
               disabled={!!post&&!p?.allows(focus.pad,i)} aria-label={item.name+' '+item.cost} key={i} onPointerEnter={e=>{if(e.pointerType==='mouse'||post)look(i)}} onPointerLeave={e=>{if(e.pointerType!=='mouse')look(-1)}} onFocus={e=>{if(e.target.matches(':focus-visible'))look(i)}} onBlur={()=>look(-1)}
@@ -328,7 +360,7 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
           <div className="launch running"><div style={{width:100*(1-r.queue.length/r.total)+'%'}}/><b>{focus.target?'Aim orbital strike':remaining===1?'1 hostile left':remaining+' hostiles left'}</b></div>}
       </aside>}
     </div>
-    {drafting&&!panel&&<SupplyChoice r={r} pick={pick} inspect={()=>scouting(true)} refresh={refresh}/>}
+    {drafting&&!panel&&<SupplyChoice r={r} dragging={dragging} drag={dragCard} pick={pick} inspect={()=>scouting(true)} refresh={refresh}/>}
     {(panel||showResult)&&<div key={panel??"result"} className="curtain" role="dialog" aria-modal="true">
       {panel==='settings'?<Settings options={options} toggle={toggle} close={()=>overlay("pause")}/>:<div className="slab modal">
         <label>{r.map.name} &nbsp; / &nbsp; {levels[difficulty]}</label>
@@ -341,12 +373,14 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
           </button>)}
         </>:r.complete?<><h2>{won?r.operation?'Challenge clear':mission===2?'Earth secured':'Mission clear':endless?'Last stand':'Bunker lost'}</h2>
           {won&&<Stars count={r.stars}/>}
-          <p>{won?r.map.ending:endless?'The line held for '+r.cleared+' waves. Your best run is saved on this device.':'The gate has fallen. Try a Frostbite tower beside a Hellfire, and use Overdrive when the horde closes in.'}</p>
+          <p>{won?r.map.ending:r.defeatHint||(endless?'The line held for '+r.cleared+' waves. Your best run is saved on this device.':'The gate has fallen. Try a Frostbite tower beside a Hellfire, and use Overdrive when the horde closes in.')}</p>
           <div className="numbers"><div><small>Waves</small><strong>{r.cleared}</strong></div><div><small>Slain</small><strong>{r.kills}</strong></div><div><small>Best streak</small><strong>{r.bestStreak}</strong></div><div><small>Bunker</small><strong>{r.lives}/{r.maxLives}</strong></div></div>
           {earnedIntel>0&&!f&&<div className="intel-reward"><Cpu size={18}/><span>Earned <b>+{earnedIntel} Intel</b> for Mars Command R&amp;D</span></div>}
           {f&&<FieldReport r={r} intel={earnedIntel}/>}
+          {f?.goal&&<p>Next · {f.goal}</p>}
           {!!rewards.length&&<p className="op-news">{rewards.join(' · ')}</p>}
           <Primary label={won?r.operation?'Challenges':mission<2?'Next briefing':'Campaign':'Retry'} go={won?missions:()=>deploy(mission)}/>
+            {won&&f&&<button className="option" onClick={()=>deploy(mission)}><RotateCcw/>Run again · New seed</button>}
           <button className="option" onClick={edit}><Swords/>Armoury</button>
           <button className="option" onClick={openResearch}><Cpu/>Mars Command R&amp;D</button>
           <button className="option" onClick={home}><Home/>Main menu</button>
@@ -356,6 +390,7 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
           {f&&<FieldReport r={r}/>}
           {r.mod>=0&&<p><b>{mods[r.mod].name}</b> · {mods[r.mod].desc}</p>}
           <Primary label="Resume" go={()=>overlay(null)}/>
+            {f&&<button className="option" aria-pressed={options.auto} onClick={()=>toggle('auto')}><FastForward/>Auto waves · {options.auto?'On':'Off'}<small>3s after planning</small></button>}
           <button className="option" onClick={()=>overlay("help")}><CircleHelp/>How to play</button>
           <button className="option" onClick={()=>overlay("settings")}><Cog/>Settings</button>
           <button className="option" onClick={()=>overlay("restart")}><RotateCcw/>Restart</button>
@@ -363,13 +398,17 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
         </>:panel==="forecast"?<>
           <h2>Wave {r.number}</h2>
           {f?.ambush&&<p>Ambush! Every third regular enemy enters through the purple portal partway down your road.</p>}
+          {f?.elite&&<p>{MUTATIONS[f.variant].name} · {MUTATIONS[f.variant].desc} +25 credits on kill.</p>}
+          {f?.plan.fork&&<p>One in three non-boss troops from the main portal takes the shortcut.</p>}
+          {!!f?.pressure&&<p>Extend to {f.required} tiles to prevent {f.pressure} gate damage.</p>}
           {r.groups.map(([type,n],i)=><div className="enemy-row" key={i}><Sprite kind="h" i={type}/><div><b>{n} × {foes[type].name}</b><p>{foes[type].desc}</p></div></div>)}
           <Primary label="Back to battle" go={()=>overlay(null)}/>
         </>:panel==="help"?<>
           <h2>How to play</h2>
-          {f?<><p>A Shredder guards the bunker. Pick one free supply drop each level. Compare both hands with R or inspect the map before choosing. Press 1–3 to select a card.</p>
-          <p>Tap a + beside the road to preview a front tower. Gold mounts behind it support artillery. Green marks coverage. A mortar cannot aim inside its red ring. Place spike mines directly on the road.</p>
-          <p>Spend credits on upgrades. Tap a tower to pause combat and inspect it. Move towers for free between waves. Move artillery before its supporting tower.</p>
+          {f?<><p>Tap a crate to preview or drag a weapon onto a mount. R swaps hands. Survey trades your drop for two road tiles and 65 credits. Risk adds a pack for 95 credits on survival.</p>
+          <p>Tap a + beside the road to preview a front tower. Gold mounts behind it support artillery. Mortars cannot aim inside the red ring. Place traps on the road. Spike mines and Hell Saw hit ground troops. Sky Snare catches flyers. Each trap rearms every wave.</p>
+          <p>Roads on two sides give a gun +18% fire rate. Rear guns covering three straight tiles gain +20% damage. A fork pays 100 credits but leaves a shortcut open. Short roads cost health at wave end.</p>
+          <p>Spend credits on upgrades. Choose an evolution at level three. Tap a tower to pause combat and inspect it. Move towers for free between waves. Move artillery before its supporting tower.</p>
           <p>After each wave, extend from the red portal with up to two more tiles, or save them. Drag a path or preview and rotate a piece. Every fourth wave opens a second portal halfway along your road.</p></>:p?<><p>Tap waypoints or drag from the gate. Reach the blue bunker and confirm. After each wave you earn two road tiles, up to 24. Use Edit route to add bends, or tap an earlier road tile to redraw from there.</p>
           <p>Place a front tower beside the road. Gold chevrons mark mounts one tile behind a front tower for Hellfire, Longshot and Barrage. Green shows road coverage. The mortar cannot aim inside the red ring.</p>
           <p>Keep every rear gun connected. Sell it first if you need to move its support. Sales return all credits before wave one and 80% thereafter.</p></>:<p>Choose a defence and a + pad in either order. The ring shows its range. Tap a built tower to upgrade it, change targeting or sell for 80%.</p>}

@@ -55,7 +55,7 @@
 .arsenal h3 svg{color:var(--hot);width:22px}
 .shop-title{min-height:30px}
 .arsenal .icon-btn{height:30px}
-.rack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:clamp(4px,.6vw,11px);flex:1}
+.rack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:clamp(4px,.6vw,11px);flex:1}
 .rack button{position:relative;isolation:isolate;display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;background:radial-gradient(ellipse at 50% 45%,#3c393b,#141316);border:1px solid #534b4b;padding:5px 2px 6px;gap:4px;font-size:clamp(15px,1.26vw,25px)}
 .rack .sprite{transition:transform .15s}
 .rack .poor .sprite{opacity:.55;filter:grayscale(.5)}
@@ -262,7 +262,7 @@
 @media(max-aspect-ratio:6/5){
  .battle{width:min(100%,1800px);grid-template-areas:"hud" "map" "orders" "shop";grid-template-columns:100%;grid-template-rows:clamp(48px,7dvh,115px) min(58vw,49dvh) clamp(54px,7.5dvh,120px) minmax(0,1fr)}
  .battle .arsenal{container:tray / size;padding:10px 3%;gap:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,34%);grid-template-rows:minmax(0,1fr) auto;border-left:0}
- .arsenal .rack{grid-area:1/1/2/3;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+ .arsenal .rack{grid-area:1/1/2/3;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
  .arsenal .shop-title{display:none}
  .arsenal .launch{min-height:50px;height:100%;max-height:80px;font-size:clamp(16px,3.3vw,29px);gap:5px;align-self:center;margin:auto 0;grid-area:2/2}
  .arsenal .launch svg{width:14px}
@@ -288,7 +288,7 @@
  .upgrade .option small{font-size:13px}
  .orders .powers button{height:80%}
  @container tray (width < 540px){
-   .arsenal .rack{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:5px}
+   .arsenal .rack{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:5px}
    .arsenal .rack button{grid-template-rows:1fr;padding:2px}
    .arsenal .rack .sprite{width:94%;height:90%;align-self:start}
    .rack .cost{position:absolute;right:2px;bottom:2px;background:#101011ed;font-size:14px;padding:2px 4px}
@@ -339,7 +339,7 @@
  .battle .hud .icon-btn{height:31px}
  .battle .hud .speed{min-height:32px}
  .battle .arsenal{gap:3px;grid-template-rows:minmax(0,1fr) 32px}
- .battle .arsenal .rack{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:3px}
+ .battle .arsenal .rack{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:3px}
  .battle .arsenal .rack .sprite{height:calc(100% - 6px)}
  .battle .arsenal .rack .cost{font-size:11px;padding:0 2px}
  .battle .arsenal .tip b{font-size:13px}

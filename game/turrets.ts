@@ -17,7 +17,9 @@ const rigs:Rig[]=[
  {pivot:167,port:[40,68],seam:'M0 182L68 178 122 189 155 188 239 167 300 178',pitch:.38,recoil:14},
  {pivot:164,port:[122,101],seam:'M0 201L83 189 159 170 244 169 300 184',pitch:.13,recoil:8},
  {pivot:162,port:[78,104],seam:'M0 207L101 205 155 201 240 194 300 175',pitch:0,recoil:0},
- {pivot:160,port:[21,49],seam:'M0 180L84 160 164 188 212 186 267 157 300 169',pitch:.23,recoil:13}
+ {pivot:160,port:[21,49],seam:'M0 180L84 160 164 188 212 186 267 157 300 169',pitch:.23,recoil:13},
+ {pivot:194,port:[38,26],seam:'M0 193L95 191 133 212 201 212 244 194 300 185',pitch:.72,recoil:12},
+ {pivot:168,port:[47,70],seam:'M0 193L104 173 166 195 230 190 300 186',pitch:.54,recoil:26}
 ];
 
 // Cache only the cutting paths. Drawing both pieces from the original WebP
@@ -52,7 +54,7 @@ export function aim(t:Tower,target:Point,time:number,seed:number):Pose{
 const pods=[[50,29],[19,67],[8,117],[73,128]];
 export function emitter(t:Tower,pose:Pose,port=0){
   const rig=rigs[t.kind];
-  const [ax,ay]=t.kind===11&&port?[19,116]:t.kind===8?pods[port%4]:rig.port;
+  const [ax,ay]=t.kind===12&&(port+pose.seed)%2?[22,74]:t.kind===11&&port?[19,116]:t.kind===8?pods[port%4]:rig.port;
   const x=ax-150,y=ay-rig.pivot,scale=rigScale(t.level);
   const cs=Math.cos(pose.angle),sn=Math.sin(pose.angle);
   return {x:t.x+pose.face*(x*cs-y*sn)*scale,y:t.y-24+(x*sn+y*cs)*scale};
@@ -109,6 +111,13 @@ function mechanisms(c:Brush,t:Tower,pose:Pose,time:number,kick:number){
       const [px,py]=pods[i];
       glow(c,px+18,py+3,29,'#ff3c18',.16+.42*Number(i===Math.floor(time*6)%4));
     }
+  }else if(k===12){
+    const a=time*4;
+    streak(c,217,51,217+29*Math.cos(a),51+27*Math.sin(a),'#9fffff',4);
+    glow(c,217,51,41,'#31bfff',.35+pulse*.38);
+    glow(c,22,74,38,color,.24+active*.63);
+  }else if(k===13){
+    for(let i=-1;i<=1;i++)glow(c,51-i*8,68+i*22,31,'#ff740a',.3+kick*.7);
   }else if(k===10){
     c.save();c.translate(x,y);c.rotate(.3);c.scale(.76,1);
     cell(c,Cell.Blade,0,0,204,time*6+(1-active)**2*7);

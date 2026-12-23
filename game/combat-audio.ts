@@ -4,9 +4,9 @@ import { flight } from "./travel";
 export type DemonAction = "spawn" | "skill" | "death";
 type Layer = DemonAction | "fire" | "impact";
 
-const cadence = [.045, .105, .14, .09, .09, .13, .1, .071, .15, .19, .089, .075];
-const shotGain = [.35, .27, .4, .34, .29, .43, .34, .205, .36, .36, .30, .32];
-const hitGain = [.14, .245, .56, 0, .14, 0, .244, 0, .42, .51, 0, .20];
+const cadence = [.045, .105, .14, .09, .09, .13, .1, .071, .15, .19, .089, .075, .085, .13];
+const shotGain = [.35, .27, .4, .34, .29, .43, .34, .205, .36, .36, .30, .32, .32, .43];
+const hitGain = [.14, .245, .56, 0, .14, 0, .244, 0, .42, .51, 0, .20, .24, .35];
 
 /** One decoded buffer shared by all 92 locally rendered sounds. */
 export class CombatAudio {

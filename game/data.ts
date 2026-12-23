@@ -6,7 +6,7 @@ export const W=1672, H=941;
 export const guns = [
   {name:'Shredder', tag:'Rapid fire', cost:90, damage:10, delay:.17, range:306, color:'#ffcc53', desc:'A storm of rounds. Cheap and quick enough to catch runners, but weak against heavy armour.'},
   {name:'Frostbite', tag:'Area slow', cost:115, damage:14, delay:.72, range:262, color:'#78edff', desc:'Chills a cluster for 2 seconds, cutting movement speed by 48%. Stack with damage towers.'},
-  {name:'Hellfire', tag:'Blast radius', cost:145, damage:92, delay:1.65, range:362, color:'#ff913b', desc:'Lobs explosive shells that hit everything within 105 units. Deadly on bends and packed lanes.'},
+  {name:'Hellfire', tag:'Blast radius', cost:145, damage:92, delay:1.65, range:362, color:'#ff913b', desc:'Lobs explosive shells that hit ground targets within 105 units. Deadly on bends and packed lanes.'},
   {name:'Arc coil', tag:'Chain lightning', cost:170, damage:43, delay:.78, range:300, color:'#db87ff', desc:'Lightning leaps to three nearby targets, losing 18% power per jump. Ignores armour.'},
   {name:'Scorcher', tag:'Burn', cost:135, damage:14, delay:.24, range:208, color:'#ff5815', desc:'Sprays a cone of fire. Scorched demons keep taking damage for 2 seconds after leaving range.'},
   {name:'Longshot', tag:'Armour pierce', cost:185, damage:179, delay:1.6, range:545, color:'#48baff', desc:'Long range precision hits punch straight through armour. Set to Strong to hunt brutes.'},
@@ -15,13 +15,15 @@ export const guns = [
   {name:'Barrage', tag:'Multi-target', cost:215, damage:66, delay:1.22, range:406, color:'#ffb16f', desc:'Seeks out up to four different demons in range at once. Works well across parallel lanes.'},
   {name:'Rift well', tag:'Gravity pulse', cost:240, damage:103, delay:1.92, range:312, color:'#ff42eb', desc:'Blasts a wide area and knocks enemies backwards. Bosses are too heavy to move.'},
   {name:'Ripper', tag:'Area damage', cost:160, damage:27, delay:.34, range:196, color:'#ffda45', desc:'Whirling blades slice every demon in range. Deals double damage below 30% health.'},
-  {name:'Gemini', tag:'Twin beams', cost:265, damage:38, delay:.47, range:357, color:'#53ffe6', desc:'Fires at two targets or doubles up on a lone enemy. Deals 35% extra damage to bosses.'}
+  {name:'Gemini', tag:'Twin beams', cost:265, damage:38, delay:.47, range:357, color:'#53ffe6', desc:'Fires at two targets or doubles up on a lone enemy. Deals 35% extra damage to bosses.'},
+  {name:'Skybreaker', tag:'Anti-air flak', cost:155, damage:34, delay:.5, range:382, color:'#59cbff', desc:'Prioritises flying demons. Flak hits a whole flock for double damage. Fires single shots at ground targets when the sky is clear.'},
+  {name:'Breach Hammer', tag:'Scattergun', cost:175, damage:105, delay:1.18, range:244, color:'#ffba32', desc:'Blasts a cone of ground targets. Deals 60% extra damage within 175 units. Plant it on the inside of a bend.'}
 ];
 export const foes = [
   {name:'Cinderling',hp:80,speed:114,size:82,bounty:6,hit:1,armour:0,trait:'Swarm',desc:'First through the fault. They travel in tight packs and fall fast to explosive shells.'},
   {name:'Ash hound',hp:105,speed:192,size:90,bounty:7,hit:1,armour:0,trait:'Runner',desc:'A streak of fire on the road. Ice and rapid fire keep the pack from slipping past.'},
   {name:'Ironhide',hp:395,speed:79,size:110,bounty:14,hit:3,armour:.38,trait:'Armoured',desc:'Spiked plates block 38% of normal damage. Use piercing shots, arcs or corrosion.'},
-  {name:'Nightwing',hp:150,speed:140,size:96,bounty:8,hit:1,armour:0,trait:'Airborne',desc:'Flies above the road. Immune to knockback and takes half damage from area attacks.'},
+  {name:'Nightwing',hp:150,speed:140,size:96,bounty:8,hit:1,armour:0,trait:'Airborne',desc:'Flies over mortars, scatterguns and ground traps. Immune to knockback. Counter with Skybreaker or Sky Snare.'},
   {name:'Bile sac',hp:520,speed:74,size:105,bounty:14,hit:3,armour:0,trait:'Splitter',desc:'Splits into two smaller cinderlings on death. Keep a reserve tower near the gate.'},
   {name:'Wraith',hp:218,speed:167,size:96,bounty:10,hit:2,armour:0,trait:'Ethereal',desc:'Cannot be slowed by ice. It can still be hit by every defence, especially a focused beam.'},
   {name:'Blood priest',hp:380,speed:90,size:106,bounty:16,hit:3,armour:0,trait:'Healer',desc:'Restores nearby demons every 2 seconds. Concentrate fire before a wounded pack regroups.'},

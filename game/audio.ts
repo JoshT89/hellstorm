@@ -152,6 +152,14 @@ class Mixer {
       case "deal":
         [220,440,660].forEach((n,i)=>this.note(n,n*1.3,.15,.17,"triangle",i*.052));break;
       case "click":this.note(670,230,.085,.15,"triangle");break;
+        case "snare":
+          this.note(280,2200,.28,.17,"triangle");
+          for(let i=0;i<6;i++)this.note(1480-i*117,530,.11,.068,"square",.15+i*.086);
+          break;
+        case "saw":
+          this.note(60,285,.5,.19,"sawtooth");this.note(285,82,1.2,.14,"sawtooth",.5);
+          for(let i=0;i<13;i++)this.note(870,0,.064,.1,"noise",.1+i*.084);
+          break;
       case "boom":this.note(127,26,.49,.64);this.note(760,0,.42,.62,"noise");break;
       case "alarm":this.note(210,70,.45,.19,"square");break;
       case "build":this.note(250,340,.16,.18);this.note(520,610,.22,.14,"triangle",.08);break;

@@ -6,7 +6,8 @@ import {play} from "../tools/balance";
 
 test("all campaign maps are beatable on all three settings without external currency",()=>{
   for(let m=0;m<missions.length;m++)for(let d=0;d<3;d++){
-    const {r,log}=play(m,d,[2,1,3,6,2,7,5,11],true,1);
+    // The Maw needs anti-air coverage in place of the second mortar.
+    const {r,log}=play(m,d,[2,1,3,6,m===2?5:2,7,5,11],true,1);
     assert.equal(r.phase,"victory","map "+m+" difficulty "+d+" lives / towers / money "+log.join(" "));
     assert.equal(r.cleared,r.map.waves.length);
     assert.ok(r.money>=0&&r.stars>0);

@@ -82,7 +82,7 @@ export class Stage implements CombatListener {
       if(clock-s.at>=duration[s.k])this.shots.splice(i,1);
       else if(!s.landed){
         track(s,clock);
-        if(s.landed&&(s.k===2||s.k===8||s.k===9))
+        if(s.landed&&(s.k===2||s.k===8||s.k===9||s.k===13))
           r.shake=Math.max(r.shake,s.k===2?7:4);
       }
     }

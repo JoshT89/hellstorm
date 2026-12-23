@@ -1,7 +1,8 @@
 import {useState} from 'react';
 import {ChevronsRight,LockKeyhole,Cpu,Check,Trophy,Target,ArrowLeftRight} from 'lucide-react';
 import {guns,levels,missions,type Profile} from '../game/data';
-import {career,operations,proficiency,tiers,unlocked} from '../game/career';
+import {rank as commandRank,ranks} from '../game/expedition';
+import {goal,career,operations,proficiency,tiers,unlocked} from '../game/career';
 import {artillery} from '../game/supply';
 import {Back,Sprite,Stars} from './common';
 
@@ -22,6 +23,7 @@ export function Armoury({save,back,change,research,challenge}:{change:(deck:numb
   const owned=unlocked(save,inspect),op=operations[index];
   const count=c.mastery[inspect],rank=proficiency(count);
   const active=c.deck.indexOf(inspect);
+  const tier=commandRank(c.waves),next=ranks[tier+1];
   function equip(){
     if(!owned||active===slot)return;
     const deck=c.deck.slice();
@@ -30,8 +32,18 @@ export function Armoury({save,back,change,research,challenge}:{change:(deck:numb
   }
   return <section className="inner ops-room">
     <div className="row"><Back go={back}/><button className="brief-rd" onClick={research}><Cpu size={16}/>Research lab · {save.intel} Intel</button></div>
-    <div className="row ops-heading"><h1>Armoury</h1><label>{guns.filter((_,i)=>unlocked(save,i)).length} / 12 unlocked</label></div>
-    <div className="career-line"><b>{save.totalKills} kills</b><span>{c.waves} waves</span><span>{c.salvage} sites reclaimed</span><span>{c.medals.filter(Boolean).length}/6 challenges</span></div>
+    <div className="row ops-heading"><h1>Armoury</h1><label>{guns.filter((_,i)=>unlocked(save,i)).length} / {guns.length} unlocked</label></div>
+    <div className="career-line"><b>{save.totalKills} kills</b><span>{c.waves} waves</span><span>{c.salvage} sites reclaimed</span><span>{c.medals.filter(Boolean).length}/{operations.length} challenges</span></div>
+    <div className="command-rank">
+      <div><small>Command rank · {save.useResearch?'Active':'Enable R&D to use perks'}</small>
+        <strong>{ranks[tier].name}</strong>
+        <span>{goal(save)}</span>
+      </div>
+      <div>{tier>0&&<span>{ranks.slice(1,tier+1).map(a=>a.perk).join(' ')}</span>}
+        {next&&<><progress value={c.waves-ranks[tier].waves} max={next.waves-ranks[tier].waves}/>
+          <span>{next.name} in {next.waves-c.waves} waves · {next.perk}</span></>}
+      </div>
+    </div>
     <div className="deck-slots">{c.deck.map((id,i)=><button key={i} aria-label={'Slot '+(i+1)+' '+guns[id].name} aria-pressed={slot===i} onClick={()=>{pick(i);look(id)}}>
       <small>0{i+1}</small><Sprite kind="a" i={id}/><b>{guns[id].name}</b></button>)}</div>
     <p>Choose a slot, then a weapon below. Slots 1–3 form your opening hand. All six can drop as you level up.</p>

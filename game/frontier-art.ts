@@ -1,5 +1,5 @@
 import {W,H,type Point} from './data';
-import {MINE,MINE_RADIUS} from './frontier';
+import {MINE,SNARE,SAW,isTrap,trapRadius,reward} from './frontier';
 import {arc,cell,Cell,clamp,ease,gleam,glow,lightning,loadImage,noise,oval,shower,streak,TAU,type Brush} from './ink';
 import type {FrontierPlan} from './frontier-plan';
 import type {Focus} from './paint';
@@ -102,7 +102,7 @@ function hellSigil(c:Brush,r:number,t:number,col:string,alpha=1){
 export class FrontierArt {
   private ship=loadImage('dropship');
   private crate=loadImage('dropbox');
-  private mine=loadImage('d0');
+  private trapArt=new Map([[MINE,loadImage('d0')],[SNARE,loadImage('d4')],[SAW,loadImage('d5')]]);
   private landmarksImg=loadImage('landmarks');
   private chart=survey();
   private fog=new Path2D();
@@ -192,6 +192,13 @@ export class FrontierArt {
         streak(c,x,y-15,x,y-7,col+'bb',2);
         streak(c,x,y+7,x,y+15,col+'bb',2);
         oval(c,x,y,3.5,3.5,col);
+        if(f.onMission===lm){
+          const size=38+4*sin(t*5);
+          for(const dx of [-1,1])for(const dy of [-1,1]){
+            streak(c,x+dx*size,y,x,y+dy*size,'#152132',10);
+            streak(c,x+dx*size,y,x,y+dy*size,'#92faff',5);
+          }
+        }
         c.restore();
         continue;
       }
@@ -282,28 +289,56 @@ export class FrontierArt {
     if(ambush&&!r.plan?.editing)sigil(c,ambush,t);
     for(const i of f.mines){
       const {x,y}=sites[i],spent=f.spent.has(i);
+      const id=f.traps.get(i)??MINE,ink=reward(id).color;
+      const active=f.activeTraps.get(i)??0;
       c.save();
       oval(c,x+2,y+4,28,18,'#191219cc');
-      if(!spent){
-        glow(c,x,y,58,'#f7510b',.95,.71);
-        arc(c,x,y,27+2.5*sin(t*5),'#ffcd60',2.2,0,TAU,.76);
+      if(!spent||active){
+        glow(c,x,y,58,ink,.95,.71);
+        arc(c,x,y,27+2.5*sin(t*5),ink,2.2,0,TAU,.76);
       }else c.globalAlpha=.44;
-      sprite(c,this.mine,x,y-2,49);
-      if(!spent)glow(c,x,y-6,20,'#ff7800',.5+.5*cos(t*8));
+      sprite(c,this.trapArt.get(id)!,x,y-2,id===MINE?49:68);
+      if(!spent)glow(c,x,y-6,20,ink,.5+.5*cos(t*8));
+      if(active){
+        const radius=trapRadius(id),fade=Math.min(1,active*5);
+        c.globalAlpha=fade;
+        glow(c,x,y,radius,ink,.36);
+        arc(c,x,y,radius,ink,3);
+        if(id===SNARE){
+          for(let j=0;j<6;j++){
+            const a=j*TAU/6+t*.65,px=x+cos(a)*radius,py=y+sin(a)*radius;
+            streak(c,px,py,px,py-78,'#4dedff77',4);
+            lightning(c,x,y-18,px,py-78,i+j+Math.floor(t*16),3,'#52eeff');
+          }
+          arc(c,x,y-78,radius,'#b6ffff',4,t*4,TAU*.86);
+          for(const e of r.enemies)if(e.kind===3&&Math.hypot(e.x-x,e.y-y)<radius)
+            lightning(c,x,y-14,e.x,e.y-56,Math.floor(t*20)+e.id,6,'#bbffff');
+        }else if(id===SAW){
+          cell(c,Cell.Blade,x,y-7,2*radius,t*14,1,.8);
+          oval(c,x,y-7,27,22,'#211a1c');
+          glow(c,x,y-7,39,'#ff2615',.92);
+          for(let j=0;j<3;j++){
+            const a=j*TAU/3+t*6,px=x+cos(a)*88,py=y+sin(a)*69;
+            arc(c,x,y-7,94,'#ff6c29',5,a,.89,.8);
+            shower(c,px,py,t%.24,i+j,'#ffb347',5,260,a+1.57,1.1);
+          }
+        }
+      }
       c.restore();
     }
-    if(focus.gun!==MINE||r.plan?.editing)return;
+    if(!isTrap(focus.gun)||r.plan?.editing)return;
+    const radius=trapRadius(focus.gun),color=reward(focus.gun).color;
     const active=focus.pad>=0?focus.pad:focus.hover;
     for(const i of f.minePads){
       const {x,y}=sites[i],chosen=i===active;
       if(chosen){
-        oval(c,x,y,MINE_RADIUS,MINE_RADIUS,'#33eeff33');arc(c,x,y,MINE_RADIUS,'#8fffff',4);
+        oval(c,x,y,radius,radius,color+'33');arc(c,x,y,radius,color,4);
         glow(c,x,y,84,'#34caff',.82);
       }
       oval(c,x,y,40,40,'#063140de');
       arc(c,x,y,39,'#60eeff',4);
       for(let n=0;n<4;n++)arc(c,x,y,47,'#eaffff',5,n*PI*.5+t*.84,.61);
-      if(chosen)sprite(c,this.mine,x,y,62);
+      if(chosen)sprite(c,this.trapArt.get(focus.gun)!,x,y,72);
       else{
         streak(c,x-15,y,x+15,y,'#c8faff',7);
         streak(c,x,y-15,x,y+15,'#c8faff',7);

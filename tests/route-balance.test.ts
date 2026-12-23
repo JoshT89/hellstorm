@@ -18,7 +18,8 @@ const strategies:{bends:string[];order:[string,number][]}[]=[
   },
   {
     bends:["B3","D3","D1","H1","H4","J4","J2"],
-    order:[["C2",1],["G4",6],["F4",2],["I3",3],["G5",2],["F2",7],["E3",7]]
+    // Cover the Nightwings with Longshot and corrosion while Hellfire handles the ground lane.
+    order:[["C2",1],["G4",6],["F4",2],["I3",3],["G5",5],["F2",6],["E3",7]]
   }
 ];
 const labels=sites.map((_,i)=>square(i));

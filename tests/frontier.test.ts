@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {foes,guns,missions} from '../game/data';
-import {AMMO,CORE,MINE,REPAIR} from '../game/frontier';
+import {AMMO,CORE,MINE,REPAIR,SAW,SNARE,isTrap} from '../game/frontier';
 import {sites} from '../game/route';
 import {Run,stats} from '../game/sim';
 
@@ -66,11 +66,13 @@ test('free redraw offers new options, preserves both hands and resets on level u
 test('drafts stay playable as an endless board fills every mount and mine slot',()=>{
   for(const mission of missions.keys())for(const seed of [0,1,0xffffffff]){
     const {r,f,p}=start(mission,seed,true);
+    // Isolate draft exhaustion from gate burn and its repair drops.
+    Object.defineProperty(f,'pressure',{value:0});
     // Keep the starter road. Each weapon creates a new opportunity for
     // rear mounts, then all that remains is in-place tech.
     for(let turn=0;turn<=sites.length;turn++){
-      const sitesFor=(kind:number)=>kind===MINE?f.minePads:[...p.free.keys()].filter(i=>p.allows(i,kind));
-      const pool=[...guns.keys(),MINE].filter(id=>sitesFor(id).length);
+      const sitesFor=(kind:number)=>isTrap(kind)?f.minePads:[...p.free.keys()].filter(i=>p.allows(i,kind));
+      const pool=[...guns.keys(),MINE,SAW,...(r.groups.some(g=>g[0]===3)?[SNARE]:[])].filter(id=>sitesFor(id).length);
       for(let hand=0;hand<2;hand++){
         assert.equal(new Set(f.deck).size,f.deck.length);
         assert.equal(f.deck.length,Math.min(3,pool.length+2));
@@ -210,6 +212,35 @@ test('relocation preserves the gun, blocks unsupported artillery and suspends au
   assert.equal(p.links.get(6)?.via,16);
   assert.equal(r.money,money);
   assert.ok(f.relocate(anchor)&&f.move(36));
+});
+
+test('Hellfire ignores Nightwings even during mixed packs, cluster blasts and napalm fires',()=>{
+  for(const evolution of [0,1,2]){
+    const {r,f}=start();
+    assert.ok(f.choose(2,8));
+    const mortar=r.tower(8)!;
+    if(evolution){
+      r.money=1000;
+      assert.ok(r.upgrade(mortar)&&r.upgrade(mortar,evolution));
+    }
+    r.begin();
+    r.towers[0].cooldown=10;
+    const air=r.spawn(3,140);
+    air.slow=2;
+    r.fire(mortar);
+    assert.equal(mortar.cooldown,0);
+    assert.equal(r.fires.length,0);
+    const ground=r.spawn(8,136);
+    r.fire(mortar);
+    assert.ok(mortar.cooldown>0&&ground.hp<ground.max);
+    assert.equal(air.hp,air.max);
+    const afterImpact=ground.hp;
+    r.step(.02);
+    if(evolution===1)assert.ok(ground.hp<afterImpact);
+    assert.equal(air.hp,air.max);
+    r.fire(r.towers[0]);
+    assert.ok(air.hp<air.max);
+  }
 });
 
 test('spike mines hit ground packs once per wave, spare fliers and track actual damage',()=>{

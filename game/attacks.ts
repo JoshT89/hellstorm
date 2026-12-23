@@ -5,13 +5,13 @@ import {flight} from './travel';
 import type {Tower,Unit} from './sim';
 
 const {sin,cos,PI,atan2,hypot}=Math;
-export const duration=[.58,1.25,3.6,.47,.45,.81,2.28,.29,1.42,1.04,.33,.58];
+export const duration=[.58,1.25,3.6,.47,.45,.81,2.28,.29,1.42,1.04,.33,.58,.64,.53];
 function centre(unit:Unit){
   return {x:unit.x,y:unit.y-foes[unit.kind].size*([3,5].includes(unit.kind)?.6:.39)};
 }
 export function launch(t:Tower,targets:Unit[],range:number,at:number,seed:number){
   const k=t.kind,pose=aim(t,centre(targets[0]),at,seed);
-  return {k,pose,at,seed,range,heat:t.heat,level:t.level,x:t.x,y:t.y-24,landed:false,
+  return {k,pose,at,seed,range,heat:t.heat,level:t.level,evolution:t.evolution,x:t.x,y:t.y-24,landed:false,
     paths:targets.map((unit,i)=>({unit,start:emitter(t,pose,i),end:centre(unit),floor:unit.y}))};
 }
 export type Shot=ReturnType<typeof launch>;
@@ -387,6 +387,40 @@ function twin(c:Brush,s:Shot,p:Path,t:number,d:number,i:number,a:number,len:numb
   }
 }
 
+function flak(c:Brush,p:Path,t:number,d:number,seed:number,wide:boolean){
+  const {x,y}=p.end;
+  const tip=spline(p,clamp(t/.125),22),tail=spline(p,clamp((t-.065)/.125),22);
+  if(d<.065){
+    streak(c,tail.x,tail.y,tip.x,tip.y,'#1b80ff99',15);
+    streak(c,tail.x,tail.y,tip.x,tip.y,'#bbffff',5);
+    glow(c,tip.x,tip.y,42,'#27dfff',.94);
+  }
+  if(d<0)return;
+  const radius=p.unit.kind===3?(wide?190:110):49,fade=clamp(1-d*2);
+  glow(c,x,y,radius*.85,'#48cbff',fade);
+  arc(c,x,y,radius*ease(d*4),'#90faff',5*fade,t*6,TAU*.87);
+  for(let i=0;i<8;i++){
+    const a=i*PI/4+seed;
+    const length=radius*ease(d*5);
+    streak(c,x+cos(a)*length*.56,y+sin(a)*length*.56,x+cos(a)*length,y+sin(a)*length,'#dcffff',5*fade);
+  }
+  shower(c,x,y,d,seed,'#39afff',15,330);
+}
+
+function scatter(c:Brush,s:Shot,p:Path,t:number,d:number,a:number){
+  const {x,y}=p.start;
+  const flash=clamp(1-t*5);
+  glow(c,x,y,110,'#ff800c',flash);
+  cell(c,Cell.Flash,x,y,104,a,flash);
+  for(let i=-5;i<=5;i++){
+    const angle=a+i*.109,range=s.range*(.61+.3*noise(s.seed+i));
+    const head=range*ease(t*7),tail=range*ease((t-.085)*7);
+    streak(c,x+cos(angle)*tail,y+sin(angle)*tail,x+cos(angle)*head,y+sin(angle)*head,'#ffcf57',6*flash);
+  }
+  arc(c,x,y,s.range*ease(t*4),'#ff9736',9*clamp(1-t*3),a-.57,1.14);
+  if(d>=0)shower(c,p.end.x,p.end.y,d,s.seed,'#ffbd43',18,385,a,1.6);
+}
+
 export function drawShot(c:Brush,s:Shot,clock:number){
   const t=clock-s.at,d=t-flight[s.k];
   if(t<0||t>duration[s.k])return;
@@ -404,6 +438,8 @@ export function drawShot(c:Brush,s:Shot,clock:number){
       case 7:redline(c,s,p,t,a,len);break;
       case 9:rift(c,s,p,t,d);break;
       case 11:twin(c,s,p,t,d,i,a,len);break;
+      case 12:flak(c,p,t,d,s.seed+i,s.evolution===1);break;
+      case 13:scatter(c,s,p,t,d,a);break;
     }
   }
 }

@@ -1,10 +1,11 @@
-import type {CSSProperties} from 'react';
+import {useRef,type MouseEvent,type CSSProperties} from 'react';
 import {
   ArrowRight,Check,ChevronsUp,ChevronRight,Cpu,Crosshair,
   Eye,Flame,Hammer,Map,PackageOpen,Radar,RotateCcw,Route,Shield,Sparkles,Swords,Undo2,X,Zap
 } from 'lucide-react';
 import {guns,foes,powers} from '../game/data';
-import {MINE,reward,descriptions,category,cardInsight} from '../game/frontier';
+import {MINE,AMMO,isTrap,dropSprite,reward,descriptions,category,cardInsight,boostPercent} from '../game/frontier';
+import {MUTATIONS} from '../game/expedition';
 import type {FrontierPlan} from '../game/frontier-plan';
 import {artillery} from '../game/supply';
 import {square} from '../game/planning';
@@ -14,7 +15,7 @@ import {audio} from '../game/audio';
 import {Sprite,IconBtn} from './common';
 
 export function DropArt({id}:{id:number}){
-  return <Sprite kind={id<MINE?'a':'d'} i={id<MINE?id:id-MINE}/>;
+  return <Sprite kind={id<MINE?'a':'d'} i={id<MINE?id:dropSprite(id)}/>;
 }
 
 const catMeta = {
@@ -23,12 +24,14 @@ const catMeta = {
   technology: {label:'Technology', Icon:Zap, tint:'#4fefff'}
 } as const;
 
-const role=(id:number)=>id===MINE?'Road trap':id>MINE?'Tech boost':artillery.includes(id)?'Rear artillery':'Front line';
+const role=(id:number)=>isTrap(id)?'Road trap':id>=AMMO?'Tech boost':artillery.includes(id)?'Rear artillery':'Front line';
 
-export function SupplyChoice({r,pick,inspect,refresh}:{r:Run;pick:(id:number)=>void;inspect:()=>void;refresh:()=>void}){
+export function SupplyChoice({r,pick,inspect,refresh,drag,dragging}:{r:Run;dragging:boolean;drag:(id:number,e:MouseEvent,end:boolean)=>void;pick:(id:number)=>void;inspect:()=>void;refresh:()=>void}){
   const f=r.frontier!,boss=r.groups.find(([n])=>n>=9);
   const stock=f.plan.budget-f.plan.road.length;
-  return <section className="supply-choice" role="dialog" aria-modal="true" aria-labelledby="supply-title">
+  const pointer=useRef<{x:number;y:number;active:boolean;pointer:number}|null>(null);
+  const suppress=useRef(false);
+  return <section className={'supply-choice'+(dragging?' dragging':'')} role="dialog" aria-modal="true" aria-labelledby="supply-title">
     <div className="drop-frame">
       <div className="drop-caption">
         <span className="crate" aria-hidden/>
@@ -36,8 +39,10 @@ export function SupplyChoice({r,pick,inspect,refresh}:{r:Run;pick:(id:number)=>v
           <label>{r.wave?'Wave '+r.wave+' clear   /   Level '+f.level:'Level 1   /   '+r.map.name}</label>
           <h2 id="supply-title">{r.wave?'Military supply drop':'First deployment'}</h2>
           <p>
-            {r.operation&&!r.wave?r.operation.rule:'Choose one free drop.'}
+            {r.operation&&!r.wave?r.operation.rule:'Tap to preview or drag to place.'}
             {stock?'  '+stock+' road tiles ready.':''}
+            {f.onMission&&!f.news.length?<span className="drop-goal"> ◇ Reach {f.onMission.name} ({square(f.onMission.cell)}) by wave 6 · +30 Intel</span>:
+              f.goal&&!f.news.length&&<span className="drop-goal"> · {f.goal}</span>}
             {!!f.news.length&&<b className="op-news"> {f.news.join(' · ')}</b>}
           </p>
         </div>
@@ -52,10 +57,32 @@ export function SupplyChoice({r,pick,inspect,refresh}:{r:Run;pick:(id:number)=>v
           const Badge=id>=MINE?Shield:artillery.includes(id)?ChevronsUp:Crosshair;
           const insight=cardInsight(r,id);
           return <button key={id} className={'supply-card cat-'+cat} aria-label={'Choose '+item.name}
-            style={{'--accent':item.color,'--cat':meta.tint,'--n':i} as CSSProperties} onClick={()=>pick(id)}>
+            style={{'--accent':item.color,'--cat':meta.tint,'--n':i} as CSSProperties} onPointerDown={e=>{
+              suppress.current=false;
+              if(id>=AMMO||!e.isPrimary||e.button!==0)return;
+              pointer.current={x:e.clientX,y:e.clientY,active:false,pointer:e.pointerId};
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={e=>{
+              const input=pointer.current;
+              if(!input||input.pointer!==e.pointerId)return;
+              if(!input.active&&Math.hypot(e.clientX-input.x,e.clientY-input.y)<12)return;
+              input.active=true;suppress.current=true;drag(id,e,false);
+            }}
+            onPointerUp={e=>{
+              if(pointer.current?.pointer!==e.pointerId)return;
+              if(pointer.current.active)drag(id,e,true);
+              pointer.current=null;
+            }}
+            onLostPointerCapture={e=>{
+              if(pointer.current?.pointer!==e.pointerId)return;
+              if(pointer.current.active)drag(-1,e,true);
+              pointer.current=null;
+            }}
+            onClick={e=>{if(!suppress.current||!e.detail)pick(id)}}>
             <span className="crate-cat"><CatIcon/>{meta.label}<kbd>0{i+1}</kbd></span>
             <span className="stripe"><Badge/>{role(id)}</span>
-            <span className="prize"><i/><DropArt id={id}/></span>
+            <span className={id<AMMO?"prize draggable":"prize"}><i/><DropArt id={id}/></span>
             <span className="details">
               <b>{item.name}</b>
               <small>{item.tag}</small>
@@ -70,11 +97,12 @@ export function SupplyChoice({r,pick,inspect,refresh}:{r:Run;pick:(id:number)=>v
         <div className="coming">
           <div className="icons">{r.groups.slice(0,4).map(([id],i)=><Sprite kind="h" key={i} i={id}/>)}</div>
           <div>
-            <small>Next · Wave {r.number}</small>
+            <small>Wave {r.number}{f.elite?' · '+MUTATIONS[f.variant].name:''}</small>
             <b>{boss?foes[boss[0]].name+' (Boss)':f.ambush?'Dual portals active':r.groups.length===1?foes[r.groups[0][0]].name+' × '+r.groups[0][1]:r.groups.reduce((a,g)=>a+g[1],0)+' demons'}</b>
           </div>
         </div>
         <div className="drop-actions">
+          {f.canSurvey&&<button className="swap survey" title="Trade this drop for two more road tiles and 65 credits" onClick={()=>{if(f.survey())refresh()}}><Route/>Survey +2 tiles · +65 cr</button>}
           {f.bonusDraws>0&&<button className="swap bonus-swap" onClick={()=>{f.freshReroll();refresh()}}><Sparkles/>Fresh drop ({f.bonusDraws})</button>}
           <button className="swap" onClick={()=>{f.redraw();refresh()}}><RotateCcw/>{f.rerolled?'Original picks':'Free reroll'}<kbd>R</kbd></button>
         </div>
@@ -97,11 +125,11 @@ export function FrontierRoad({r,p,done,refresh}:{r:Run;p:FrontierPlan;done:()=>v
       <Route/>
       <div>
         <strong>
-          {preview?preview.label+' · '+(preview.tiles.length-p.road.length)+' / '+count+' tiles':count?count+' tile'+(count>1?'s':'')+' left':'Road ready'}
+          {p.forkPreview?'Fork · 2 tiles · +100 credits':preview?preview.label+' · '+(preview.tiles.length-p.road.length)+' / '+count+' tiles':count?count+' tile'+(count>1?'s':'')+' left':'Road ready'}
           {preview&&gain>0&&<em className="cov-badge">+{gain} turret coverage</em>}
         </strong>
         <span>
-          {p.warning||(!count?'Confirm to push the Hellgate back & reclaim territory.':
+          {p.warning||(p.forkPreview?'One in three takes the shortcut. Tap Fork to move it.':!count?'Confirm to push the Hellgate back & reclaim territory.':
             preview?'Rotate '+(index+1)+' / '+p.pieces.length+' or draw from the portal.':
             p.detours.size?'Tap a gold pair to fold a U-bend.':
             shrouded?'Extend toward pulsing radar blips in the fog to reclaim salvage!':'Draw from the portal or preview & rotate a piece.')}
@@ -111,8 +139,9 @@ export function FrontierRoad({r,p,done,refresh}:{r:Run;p:FrontierPlan;done:()=>v
     <div className="cmd-buttons">
       <IconBtn label="Cancel road" icon={X} action={()=>{p.cancel();done()}}/>
       <button className="icon-btn" aria-label="Undo tile" disabled={!p.undoable} onClick={()=>{p.undo();refresh()}}><Undo2/></button>
+      {!!p.forkOptions.length&&<button className="ghost-action fork" aria-pressed={!!p.forkPreview} onClick={()=>{p.cycleFork();refresh()}}>Fork +100</button>}
       {p.pieces.length>0&&<button className="ghost-action" onClick={cycle} disabled={!!preview&&p.pieces.length===1}><RotateCcw/>{preview?'Rotate':'Preview'}<kbd>R</kbd></button>}
-      <button className="primary" disabled={!preview&&!p.resettable} onClick={()=>{if(p.confirmPiece()){audio.cue('build');done()}}}><Check/>Confirm</button>
+      <button className="primary" disabled={!preview&&!p.forkPreview&&!p.resettable} onClick={()=>{if(p.confirmPiece()){audio.cue('build');done()}}}><Check/>Confirm</button>
     </div>
   </div>;
 }
@@ -127,16 +156,16 @@ export function FrontierOrders({r,focus,auto,showCards,confirm,clear,refresh,for
   const stock=p.budget-p.road.length;
   const build=r.phase==='build';
   if(p.editing)return <FrontierRoad r={r} p={p} done={clear} refresh={refresh}/>;
-  if(f.flying)return <div className="command-strip dropping"><PackageOpen/> Wave {r.wave} clear &nbsp; / &nbsp; Dropship releasing 3 supply crates…</div>;
+  if(f.flying)return <div className="command-strip dropping"><PackageOpen/> Wave {r.wave} clear <button className="ghost-action" onClick={()=>{f.skipFlight();refresh()}}>Open crates</button></div>;
   if(id>=0){
-    const item=reward(id),tech=id>MINE;
+    const item=reward(id),tech=id>=AMMO;
     const rear=artillery.includes(id);
     const ready=tech||at>=0;
     return <div className="command-strip placing">
       <div className="task">
         <DropArt id={id}/>
         <div><strong>{item.name}{at>=0?' · '+square(at):''}</strong>
-          <span>{tech?item.desc:at>=0?id===2?'Red is blind spot. Green marks kill zone.':'Tap another site to adjust.':id===MINE?'Tap a glowing ring on the road.':rear?'Tap a gold mount behind a frontline tower.':'Tap a + socket beside the road.'}</span></div>
+          <span>{tech?item.desc:at>=0?id===2?'Red is blind spot. Green marks kill zone.':'Tap another site to adjust.':isTrap(id)?'Tap a glowing ring on the road.':rear?'Tap a gold mount behind a frontline tower.':'Tap a + socket beside the road.'}</span></div>
       </div>
       <div className="cmd-buttons">
         <button className="ghost-action" onClick={f.moving?clear:showCards}><Undo2/>{f.moving?'Cancel':'Choices'}</button>
@@ -152,12 +181,13 @@ export function FrontierOrders({r,focus,auto,showCards,confirm,clear,refresh,for
     </button>
     {build?<div className="cmd-buttons">
       {f.drafting?<button className="primary" onClick={showCards}><PackageOpen/>Supply drop</button>:<>
+        {(r.endless||r.number<r.map.waves.length)&&<button className="ghost-action risk" aria-pressed={f.risk} title={'Add '+f.bounty[1]+' × '+foes[f.bounty[0]].name+' for 95 credits on survival'} onClick={()=>{f.risk=!f.risk;r.countdown=3;refresh()}}>{f.risk?'Risk on':'Risk +95'}</button>}
         {stock>0&&<button className="ghost-action extend" disabled={!p.expandable} onClick={()=>{clear();if(p.edit())p.previewPiece(0);refresh()}}
           title={shrouded?shrouded+' Martian salvage signals remain in the fog':undefined}>
           <Route/>{p.expandable?'Extend road':'No space'}<b>+{stock}</b>
           {shrouded>0&&p.expandable&&<Radar className="radar-pip" size={14}/>}
         </button>}
-        <button className="primary" onClick={start}><Swords/>Start wave {auto&&!!r.wave?Math.ceil(r.countdown):''}</button>
+        <button className="primary" onClick={start}><Swords/>{f.pressure?'Start −'+f.pressure+' HP':'Start wave'} {auto&&!f.pressure&&!!r.wave?Math.ceil(r.countdown):''}</button>
       </>}
     </div>:r.operation?.blackout?<label>Powers offline</label>:<div className="cmd-buttons abilities">
       {powers.map((a,i)=><button className={'ghost-action'+((i===0?focus.target:r.boost>0)?' active':'')} aria-label={a.name} title={a.desc} disabled={!!r.charge[i]} key={i} onClick={()=>power(i)}>
@@ -188,10 +218,11 @@ export function FieldReport({r,intel}:{r:Run;intel?:number}){
     {rows.map(t=><div className="report-line" key={t.pad}>
       <Sprite kind="a" i={t.kind}/><b>{guns[t.kind].name} · {square(t.pad)}</b><span>{Math.round(t.damage??0).toLocaleString()} dmg</span></div>)}
     <small>
-      {f.plan.road.length} road tiles · {r.towers.length} towers · {f.mines.length} mines
+      {f.plan.road.length} road tiles · {r.towers.length} towers · {f.mines.length} traps · {Math.round(f.mineDamage)} trap damage
       {f.reclaimedCount>0?' · '+f.reclaimedCount+' landmarks reclaimed':''}
+      {f.contractWon?' · Signal secured (+30 Intel)':f.onMission?' · Reach ◇ '+square(f.onMission.cell)+' by wave 6 (+30 Intel)':''}
       {linked>0?' · '+linked+' fire-control linked':''}
     </small>
-    {!!(f.cores+f.ammo)&&<small>+{f.ammo*20}% damage · +{f.cores*18}% fire rate</small>}
+    {!!(f.cores+f.ammo)&&<small>+{boostPercent(f.ammo,20)}% damage · +{boostPercent(f.cores,18)}% fire rate</small>}
   </div>;
 }

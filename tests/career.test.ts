@@ -48,7 +48,7 @@ test('loadouts are validated, deck order matters and advanced weapons stay out o
     assert.ok(f.deck.every(id=>starter.includes(id)||id>=guns.length));
     assert.ok(f.deck.every(id=>![1,2,3].includes(id)));
   }
-  const profile={...fresh,totalKills:500,career:{...career(fresh),deck:[7,11,10,2,0,1]}};
+  const profile={...fresh,totalKills:1000,career:{...career(fresh),deck:[7,11,10,2,0,1]}};
   assert.deepEqual(new Run(0,false,1,true,true,1,{},prepare(profile)).frontier!.deck,[7,11,10]);
 });
 
@@ -59,7 +59,7 @@ test('mastery affects the next deployment and can be switched off',()=>{
   assert.deepEqual(prepare({...save,useResearch:false}).mastery,[]);
 });
 
-test('all six operations lend their weapon, support the starting deck and can be cleared',()=>{
+test('all operations lend their weapon, support the starting deck and can be cleared',()=>{
   for(const [i,op] of operations.entries()){
     const loadout=prepare(fresh,i);
     const r=new Run(op.map,false,0,true,true,1,{},loadout);

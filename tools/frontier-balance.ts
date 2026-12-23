@@ -4,7 +4,7 @@ import type {Loadout} from '../game/career';
 import {levels,missions} from '../game/data';
 import {adjacent,sites} from '../game/route';
 import {radius,minimum} from '../game/planning';
-import {MINE,AMMO,CORE,REPAIR} from '../game/frontier';
+import {isTrap,AMMO,CORE,REPAIR} from '../game/frontier';
 
 function best<T>(options:T[],score:(item:T)=>number){
   return options.map(item=>({item,value:score(item)})).sort((a,b)=>b.value-a.value)[0].item;
@@ -20,13 +20,13 @@ function choose(r:Run,strong:boolean){
   const id=strong?best(ids,k=>{
     if(k===REPAIR)return r.lives<8?12:0;
     if(k===AMMO||k===CORE)return r.towers.length>=5?10:2;
-    if(k===MINE)return 3;
+    if(isTrap(k))return 3;
     if(k===1&&!r.towers.some(t=>t.kind===1)&&r.wave>0)return 8;
-    return [4,3,6,8,4,9,7,10,9,6,5,11][k];
+    return [4,3,6,8,4,9,7,10,9,6,5,11,9,8][k];
   }):ids[0];
   if(!f.deck.includes(id))f.redraw();
   if(id>=AMMO)return f.choose(id);
-  if(id===MINE)return f.choose(id,f.minePads.at(-1));
+  if(isTrap(id))return f.choose(id,f.minePads.at(-1));
   const pad=best([...p.free.keys()].filter(i=>f.canPlace(id,i)),i=>{
     const range=radius(id,true),inner=minimum(id,true);
     const coverage=p.road.filter(j=>{

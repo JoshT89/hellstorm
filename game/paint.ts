@@ -250,12 +250,35 @@ export function paint(c:Brush,r:Run,art:Art,focus:Focus,opts:Options){
   const clock=r.time,stage=art.stage;
   if(r.plan&&art.scenery)drawField(c,r,art.scenery,art.frontier);
   for(const s of r.scars)drawScar(c,s,clock);
+  for(const f of r.fires){
+    const fade=Math.min(1,f.left*2);
+    glow(c,f.x,f.y,122,'#ff3607',.75*fade);
+    arc(c,f.x,f.y,105,'#ff7e21',4,0,TAU,.6*fade);
+    for(let i=0;i<16;i++){
+      const phase=(clock*2+i*.37)%1;
+      const x=f.x+Math.cos(i*2.4)*Math.sqrt(i)*23,y=f.y+sin(i*2.4)*Math.sqrt(i)*23;
+      glow(c,x,y-phase*32,16+14*(1-phase),'#ff8c17',fade*(1-phase));
+      streak(c,x,y-phase*22,x+sin(clock*9+i)*6,y-phase*41,'#ffdf60',5*fade*(1-phase));
+    }
+  }
   scenery(c,r,art);
   stage.ground(c,clock,opts.gore);
   art.frontier?.roadObjects(c,r,focus);
   pads(c,r,art,focus);
   stage.dying(e=>drawDemon(c,e,art.foes[e.kind],clock,opts.gore));
-  for(const e of r.enemies)if(e.hp>0)drawDemon(c,stage.visible(e),art.foes[e.kind],clock,opts.gore);
+  for(const e of r.enemies)if(e.hp>0){
+    const body=stage.visible(e);
+    if(e.elite){
+      const {x,y}=body;
+      glow(c,x,y,76,'#ffb118',.5+.15*sin(clock*7));
+      arc(c,x,y,49,'#ffd65b',4,clock*3,TAU*.78);
+      for(const side of [-1,1]){
+        streak(c,x,y-93,x+side*19,y-103,'#341417',12);
+        streak(c,x,y-93,x+side*19,y-103,'#ffdc58',6);
+      }
+    }
+    drawDemon(c,body,art.foes[e.kind],clock,opts.gore);
+  }
   for(const f of r.effects)if(f.type!=='text')effects(c,f);
   stage.air(c,clock,opts.gore);
   art.frontier?.airdrop(c,r);

@@ -205,6 +205,18 @@ export function drawField(c:Brush,r:Run,sheet:HTMLImageElement,frontier:Frontier
     }
   }
   road(c,p.line,r.mission,!!frontier,r.time);
+  const fork=r.frontier?.plan.fork;
+  if(fork){
+    const [a,b]=fork.map(id=>sites[id]);
+    c.save();
+    streak(c,a.x,a.y,b.x,b.y,'#241821',74);
+    streak(c,a.x,a.y,b.x,b.y,'#664234',57);
+    c.setLineDash([16,12]);
+    c.lineDashOffset=-r.time*64;
+    streak(c,a.x,a.y,b.x,b.y,'#ffbf51',7);
+    c.restore();
+    for(const pt of [a,b])arc(c,pt.x,pt.y,24,'#ffd378',4);
+  }
   if(p.editing&&!p.finished&&!frontier){
     const tip=sites[p.end],f=(r.time*1.18)%1;
     arc(c,tip.x,tip.y,35+f*30,'#fff7b4',6*(1-f));

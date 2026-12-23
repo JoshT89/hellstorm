@@ -1,0 +1,85 @@
+.inner.codex .collection.trap-list {grid-template-columns:repeat(3,minmax(0,1fr));align-self:start}
+.ops-room :is(.deck-slots,.weapon-list) b {max-width:100%;overflow-wrap:anywhere}
+@media(min-width:960px){
+  .ops-room .op-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ops-room .op-grid button b {font-size:clamp(20px,1.8vw,26px)}
+}
+@media(max-width:520px){
+  .codex .tabs button svg {display:none}
+  .ops-room .deck-slots b {font-size:clamp(9px,2.4vw,12px)}
+}
+.briefing .tour-switch {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  padding:12px 16px;
+  margin:0 0 12px;
+  color:var(--gold);
+  background:linear-gradient(110deg,#412419,#161316 75%);
+  border:1px solid #875027;
+  border-left:4px solid var(--gold);
+  text-align:left;
+}
+.tour-switch small {text-align:right}
+.tour-switch:disabled {filter:saturate(.4)}
+.tour-switch:enabled:hover {border-color:var(--gold)}
+.command-rank {
+  display:grid;
+  grid-template-columns:1fr 1.5fr;
+  gap:16px;
+  margin:12px 0;
+  padding:12px 16px;
+  background:linear-gradient(110deg,#211c19,#15171a);
+  border:1px solid #584637;
+  border-left:4px solid var(--gold);
+  font-size:15px;
+}
+.command-rank>div {display:grid;align-content:center;gap:4px}
+.command-rank strong {font-size:24px;color:var(--gold)}
+.command-rank progress {width:100%;height:8px;accent-color:var(--gold)}
+.supply-choice.dragging {opacity:0;animation:none}
+.supply-card .prize.draggable {touch-action:none;cursor:grab;pointer-events:auto;user-select:none}
+.supply-card .prize.draggable * {pointer-events:none}
+.drop-foot .drop-actions {flex-wrap:wrap}
+.drop-actions .survey {color:var(--gold);border-color:#895c34}
+.drop-goal {color:#ffd88c}
+.frontier .field-cue.danger {border-color:#ff773a;color:#ffcf96;background:#38160ef2}
+.frontier .ghost-action[aria-pressed=true] {background:#742d14;color:#ffe3ac;border-color:var(--gold)}
+.frontier .risk {color:#ffba81}
+.frontier .option.boost small {white-space:normal;line-height:1.25}
+.frontier .option.boost {height:auto;padding-block:9px}
+@media(max-width:780px){
+  .command-rank {grid-template-columns:1fr;font-size:14px;gap:8px}
+  .drop-foot .drop-actions {gap:6px}
+  .drop-actions .swap {padding:8px;letter-spacing:0;gap:4px;min-height:40px}
+  .command-strip.paving .task {display:none}
+  .command-strip.paving .cmd-buttons {width:100%;justify-content:center}
+  .frontier .field-cue {display:block;text-align:center;white-space:normal;line-height:1.25;letter-spacing:.1px;max-width:calc(100% - 85px);width:max-content}
+  .cmd-buttons .radar-pip,.cmd-buttons .extend>svg,.cmd-buttons .primary>svg {display:none}
+  .frontier .cmd-buttons .ghost-action,.frontier .cmd-buttons .primary {padding-inline:9px;gap:4px;letter-spacing:0}
+}
+@media(max-width:550px){
+  .frontier .command-strip .forecast {padding:0;gap:2px;min-width:0;flex-shrink:1}
+  .frontier .command-strip .forecast :is(small,svg,em) {display:none}
+  .frontier .command-strip .forecast strong {font-size:15px}
+  .frontier .cmd-buttons {gap:4px}
+  .frontier .cmd-buttons .ghost-action,.frontier .cmd-buttons .primary {font-size:14px;padding-inline:7px}
+  .frontier .paving .cmd-buttons .ghost-action svg {display:none}
+  .frontier .cmd-buttons .icon-btn {width:38px;height:42px}
+  .frontier .command-strip .task {overflow:hidden}
+  .frontier .command-strip .task strong {white-space:normal}
+  .briefing .tour-switch {font-size:16px}
+  .tour-switch small {font-size:10px}
+}
+@media(max-width:380px){
+  .frontier .cmd-buttons .ghost-action,.frontier .cmd-buttons .primary {font-size:13px;padding-inline:5px}
+  .frontier .cmd-buttons .extend b {display:none}
+  .frontier .command-strip {gap:4px}
+  .frontier .command-strip .forecast strong {white-space:normal;font-size:14px}
+}
+@media(max-height:480px) and (min-aspect-ratio:6/5){
+  .frontier .field-cue {padding:3px 8px;bottom:4px;font-size:10px}
+  .frontier .cmd-buttons .ghost-action,.frontier .cmd-buttons .primary {min-height:38px}
+}

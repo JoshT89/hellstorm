@@ -5,22 +5,29 @@ import {missionLandmarks,type Landmark} from './frontier-landmarks';
 import {distance,type Run,type Tower} from './sim';
 import {radius,minimum} from './planning';
 import {accepts,artillery,supported} from './supply';
+import {encounter} from './expedition';
 
-export const MINE=12, AMMO=13, CORE=14, REPAIR=15;
+// Drop IDs only live within a run. Persistent decks contain gun indices only.
+export const MINE=guns.length, SNARE=MINE+1, SAW=MINE+2, AMMO=MINE+3, CORE=MINE+4, REPAIR=MINE+5;
+export const isTrap=(id:number)=>id>=MINE&&id<AMMO;
+export const dropSprite=(id:number)=>id===SNARE?4:id===SAW?5:id===MINE?0:id-AMMO+1;
 export const MINE_RADIUS=174;
+export const trapRadius=(id:number)=>id===SNARE?165:id===SAW?102:MINE_RADIUS;
 export type DropCategory='weapons'|'engineering'|'technology';
-export const category=(id:number):DropCategory=>id<MINE?'weapons':id===MINE?'engineering':'technology';
+export const category=(id:number):DropCategory=>id<MINE?'weapons':isTrap(id)?'engineering':'technology';
 export const tech=[
-  {name:'Spike mine',tag:'Road trap',color:'#ff9d38',desc:'Blasts a pack for 480 damage. Rearms every wave.'},
-  {name:'Sabot rounds',tag:'All weapons',color:'#ff7251',desc:'All towers deal 20% more damage for this run.'},
-  {name:'Flux core',tag:'All weapons',color:'#54edff',desc:'All towers fire 18% faster for this run.'},
+  {name:'Spike mine',tag:'Road trap',color:'#ff9d38',desc:'Blasts ground targets for 480 damage. Rearms every wave.'},
+  {name:'Sky Snare',tag:'Air trap',color:'#46eaff',desc:'A flying demon triggers a 4s electric net. Slows flyers and deals 85 damage per second. Rearms each wave.'},
+  {name:'Hell Saw',tag:'Ground trap',color:'#ff4635',desc:'Shreds ground troops for 125 damage per second for 3s. Ignores armour. Rearms each wave.'},
+  {name:'Sabot rounds',tag:'All weapons',color:'#ff7251',desc:'Add 20% damage. After two stacks each adds 5%.'},
+  {name:'Flux core',tag:'All weapons',color:'#54edff',desc:'Add 18% fire rate. After two stacks each adds 5%.'},
   {name:'Repair kit',tag:'Bunker',color:'#9fff82',desc:'Restore 6 bunker health and recharge both powers.'}
 ];
 export const reward=(id:number)=>id<MINE?guns[id]:tech[id-MINE];
 export const descriptions=[
   'Rapid fire cuts through runners. Weak against armour.',
-  'Slows packs by 48% for two seconds. Pair with explosives.',
-  'Explosive shells hit whole packs. Keep targets outside the red ring.',
+  'Slows packs by 48% for two seconds. Hellfire hits chilled targets 25% harder.',
+  'Ground targets only. +25% damage to chilled demons outside the red ring.',
   'Lightning jumps between four enemies and ignores armour.',
   'Sprays fire in a cone. Burns targets for two seconds.',
   'Pierces armour from long range. Aim at the strongest demon.',
@@ -29,15 +36,20 @@ export const descriptions=[
   'Launches missiles at up to four different targets at once.',
   'Pulses push ground troops back into your firing line.',
   'Slices nearby enemies. Double damage below 30% health.',
-  'Twin beams focus on a lone enemy. +35% against bosses.'
+  'Twin beams focus on a lone enemy. +35% against bosses.',
+  'Double damage to flocks. Fires single rounds when the sky is clear.',
+  'Ground-only scattergun. +60% damage within 175 units.'
 ];
 
+export const boostPercent=(stacks:number,base:number)=>Math.min(2,stacks)*base+Math.max(0,stacks-2)*5;
 export function cardInsight(r:Run,id:number):string{
   const f=r.frontier!;
   const p=f.plan;
-  if(id===AMMO)return 'Stacks to +'+(f.ammo+1)*20+'% all turret damage';
-  if(id===CORE)return 'Stacks to +'+(f.cores+1)*18+'% all fire rate';
+  if(id===AMMO)return 'Stacks to +'+boostPercent(f.ammo+1,20)+'% all turret damage';
+  if(id===CORE)return 'Stacks to +'+boostPercent(f.cores+1,18)+'% all fire rate';
   if(id===REPAIR)return 'Heals to '+Math.min(r.maxLives,r.lives+6)+'/'+r.maxLives+' · Ready powers';
+  if(id===SNARE)return 'Air only · '+r.groups.filter(g=>g[0]===3).reduce((n,g)=>n+g[1],0)+' Nightwings incoming';
+  if(id===SAW)return 'Place on a bend near Frostbite for longer contact';
   if(id===MINE){
     const dmg=Math.round(480*r.bonuses.blastMult);
     return dmg+' blast · '+f.minePads.length+' road slot'+(f.minePads.length===1?'':'s');
@@ -67,7 +79,15 @@ export function encounters(story:Group[][],mission:number):Group[][]{
 
 export class Frontier {
   news:string[]=[];
+  goal='';
+  contract?:Landmark;
+  contractWon=false;
+  get onMission(){return this.contract&&!this.contractWon&&this.r.number<=6&&!this.r.complete?this.contract:undefined}
+  risk=false;
+  private readonly encounterSeed:number;
   mines:number[]=[];
+  traps=new Map<number,number>();
+  activeTraps=new Map<number,number>();
   spent=new Set<number>();
   landmarks:Landmark[];
   reclaimedCount=0;
@@ -83,14 +103,42 @@ export class Frontier {
   private seed:number;
   private fallback:number[]=[];
   constructor(private r:Run,seed:number){
+    this.encounterSeed=seed;
     this.seed=seed>>>0;
     this.landmarks=missionLandmarks(r.mission);
+    if(!r.operation)this.contract=this.landmarks[(seed>>>0)%this.landmarks.length];
     this.bonusDraws=r.bonuses.extraRerolls;
     this.draw();
   }
   get plan(){return this.r.plan as FrontierPlan}
+  get variant(){return encounter(this.encounterSeed,this.r.number)}
+  get bounty():Group{
+    const n=Math.floor(this.r.number/3);
+    const packs:Group[]=[[1,6+n,.29],[2,2+n,.6],[7,3+n,.44]];
+    return packs[this.variant];
+  }
+  get elite(){return this.r.number>=3&&(this.r.number%2===1||this.r.loadout?.tour)}
+  get required(){
+    if(this.r.operation)return 4;
+    return Math.min(12,4+2*Math.floor((this.r.number-1)/2));
+  }
+  get pressure(){return Math.min(4,Math.max(0,this.required-this.plan.road.length))}
+  get canSurvey(){
+    return this.drafting&&!this.flying&&this.r.wave>0&&!this.r.operation?.cap&&this.plan.bonusTiles<6&&this.plan.surveySpace;
+  }
+  survey(){
+    if(!this.canSurvey)return false;
+    this.claimed=true;
+    this.plan.bonusTiles+=2;
+    if(!this.plan.edit()){this.plan.bonusTiles-=2;this.claimed=false;return false}
+    this.plan.previewPiece(0);
+    this.r.money+=65;
+    this.r.sound('build');
+    return true;
+  }
   get drafting(){return this.r.phase==='build'&&!this.claimed}
   get flying(){return this.drafting&&this.r.time-this.dropAt<1.15}
+  skipFlight(){if(this.flying)this.dropAt=this.r.time-2}
   get ready(){return this.claimed&&!this.moving&&!this.plan.editing}
   get level(){return this.r.wave+(this.r.phase==='build'?1:0)}
   get progress(){
@@ -106,8 +154,8 @@ export class Frontier {
   }
   refreshBuffs(){
     for(const t of this.r.towers){
-      t.bonus=this.ammo*.2;
-      t.haste=this.cores*.18;
+      t.bonus=boostPercent(this.ammo,20)/100;
+      t.haste=boostPercent(this.cores,18)/100;
     }
   }
   private shuffle(pool:number[]){
@@ -124,7 +172,10 @@ export class Frontier {
       if(this.r.loadout&&!this.r.loadout.deck.includes(i))continue;
       if([...this.plan.free.keys()].some(pad=>this.plan.allows(pad,i)))choices.push(i);
     }
-    if(this.minePads.length)choices.push(MINE);
+    if(this.minePads.length){
+      choices.push(MINE,SAW);
+      if(this.r.groups.some(([kind])=>kind===3))choices.push(SNARE);
+    }
     choices.push(AMMO,CORE);
     if(this.r.lives<this.r.maxLives)choices.push(REPAIR);
     return choices;
@@ -145,10 +196,11 @@ export class Frontier {
     if(!this.r.wave&&!old.length){
       for(const kind of this.r.loadout?.deck.slice(0,3)??[1,2,3])take(id=>id===kind);
     }else{
-      const priority=this.r.lives<=12?REPAIR:this.r.wave===1?MINE:-1;
+      const priority=pool.includes(SNARE)?SNARE:this.r.lives<=12?REPAIR:
+        this.r.wave===1?(this.r.operation?.gun===13?SAW:MINE):this.r.wave===2?SAW:-1;
       take(id=>front(id)&&fresh.includes(id));
       take(id=>rear(id)&&fresh.includes(id));
-      if(!deck.length)take(id=>id<=MINE);
+      if(!deck.length)take(id=>id<AMMO);
       if(priority!==-1)take(id=>id===priority&&fresh.includes(id));
       if(deck.length<3)take(id=>id>=MINE&&fresh.includes(id));
     }
@@ -176,11 +228,13 @@ export class Frontier {
     return true;
   }
   next(){
+    this.risk=false;
     this.claimed=false;
     this.fallback=[];
     this.rerolled=false;
     this.bonusDraws=this.r.bonuses.extraRerolls;
     this.spent.clear();
+    this.activeTraps.clear();
     this.dropAt=this.r.time;
     this.plan.update();
     this.draw();
@@ -190,6 +244,10 @@ export class Frontier {
     const revealed=this.plan.revealed;
     for(const lm of this.landmarks){
       if(lm.reclaimed||!revealed.has(lm.cell))continue;
+      if(this.onMission===lm){
+        this.contractWon=true;
+        this.r.effect({...sites[lm.cell],y:sites[lm.cell].y-54},'text','#9bfafb',1.9,{text:'SIGNAL +30 INTEL'});
+      }
       lm.reclaimed=true;
       lm.reclaimedAt=this.r.time;
       this.reclaimedCount++;
@@ -237,16 +295,17 @@ export class Frontier {
       return supported(this.r.mission,this.plan.road,[...others,{kind:id,pad}]);
     }
     if(!this.drafting||!this.deck.includes(id))return false;
-    if(id===MINE)return this.minePads.includes(pad);
+    if(isTrap(id))return this.minePads.includes(pad);
     return id<MINE&&this.plan.allows(pad,id);
   }
   choose(id:number,pad=-1){
     if(!this.drafting||this.flying||this.plan.editing||!this.deck.includes(id))return false;
     if(id<MINE)return this.r.build(pad,id);
-    if(id===MINE){
+    if(isTrap(id)){
       if(!this.canPlace(id,pad))return false;
       this.mines.push(pad);
-      this.r.effect(sites[pad],'pulse','#ffb424',.5,{size:93});
+      this.traps.set(pad,id);
+      this.r.effect(sites[pad],'pulse',reward(id).color,.5,{size:93});
     }else if(id===AMMO)this.ammo++;
     else if(id===CORE)this.cores++;
     else if(id===REPAIR){
@@ -279,10 +338,33 @@ export class Frontier {
     this.r.sound('build');
     return true;
   }
-  checkMines(){
+  checkMines(dt:number){
     const r=this.r;
     const blastDmg=Math.round(480*r.bonuses.blastMult);
     for(const pad of this.mines){
+      const trap=this.traps.get(pad)??MINE;
+      if(trap!==MINE){
+        const air=trap===SNARE,at=sites[pad];
+        const valid=(e:typeof r.enemies[number])=>e.hp>0&&(e.kind===3)===air;
+        if(!this.spent.has(pad)&&r.enemies.some(e=>valid(e)&&distance(e,at)<(air?95:65))){
+          this.spent.add(pad);
+          this.activeTraps.set(pad,air?4:3);
+          r.effect(at,'pulse',reward(trap).color,.4,{size:trapRadius(trap)});
+          r.sound(air?'snare':'saw');
+        }
+        const left=this.activeTraps.get(pad);
+        if(!left)continue;
+        for(const e of [...r.enemies]){
+          if(!valid(e)||distance(e,at)>trapRadius(trap))continue;
+          if(air)e.slow=Math.max(e.slow,.6);
+          const hp=e.hp;
+          r.hit(e,(air?85:125)*Math.min(dt,left),undefined,false,true);
+          this.mineDamage+=hp-e.hp;
+        }
+        if(left<=dt)this.activeTraps.delete(pad);
+        else this.activeTraps.set(pad,left-dt);
+        continue;
+      }
       if(this.spent.has(pad))continue;
       const at=sites[pad];
       const near=(e:typeof r.enemies[number],d:number)=>e.hp>0&&e.kind!==3&&Math.hypot(e.x-at.x,e.y-at.y)<d;

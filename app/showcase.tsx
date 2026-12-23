@@ -8,8 +8,11 @@ import {foes,guns} from '../game/data';
 import {glow,noise,oval,warmAtlas,type Brush} from '../game/ink';
 import {Stage} from '../game/stage';
 import {audio} from '../game/audio';
+import {isTrap,reward,SNARE,MINE} from '../game/frontier';
+import {sites} from '../game/route';
+import {detonate} from '../game/attacks';
 
-const shots=[6,2,1,2,4,1,2,11,1,1,3,3];
+const shots=[6,2,1,2,4,1,2,11,1,1,3,3,3,2];
 const width=540,height=314;
 function ambient(c:Brush,time:number,color:string){
   glow(c,270,155,276,color,.19);
@@ -46,13 +49,13 @@ function range(k:number,audible:boolean,art:Art){
   const r=new Run(0,false,1);
   r.build(0,k);
   const tower=r.towers[0];
-  const close=k===4||k===10;
-  const multi=k===3||k===8||k===11;
+  const close=k===4||k===10||k===13;
+  const multi=k===3||k===8||k===11||k>=12;
   tower.x=close?925:980;tower.y=224;
-  const count=k===8?4:k===3?3:k===11?2:1;
+  const count=k===8?4:k===3||k>=12?3:k===11?2:1;
   const start=close?741:k===1?745:699;
   for(let i=0;i<count;i++){
-    const e=r.spawn(multi?[0,1,7,0][i]:2,210-i);
+    const e=r.spawn(k===12?3:multi?[0,1,7,0][i]:2,210-i);
     e.x=start+[0,-47,53,38][i];
     e.y=222+[0,-59,-93,46][i];
     e.max=e.hp=k===1?40:k===6?101:Math.ceil(guns[k].damage*(k===0?3.2:k===7?14:k===10?1.84:k===11?2.4:1));
@@ -88,17 +91,49 @@ function range(k:number,audible:boolean,art:Art){
   };
 }
 
+function trapRange(id:number,audible:boolean,art:Art){
+  const r=new Run(0,false,1,true,true),f=r.frontier!;
+  const pad=f.minePads[0],site=sites[pad];
+  f.deck=[id];f.choose(id,pad);
+  const stage=r.listener=new Stage();
+  stage.showcase=true;stage.audible=audible;
+  if(audible)r.sound=audio.cue;
+  for(let i=0;i<3;i++){
+    const e=r.spawn(id===SNARE?3:0,0);
+    e.x=site.x-170-i*64;e.y=site.y+i*16-18;
+  }
+  return (c:Brush,t:number,gore:boolean)=>{
+    const dt=Math.min(.05,t-r.time);
+    r.advanceEffects(t-r.time);
+    for(const e of r.enemies){
+      e.age=t;e.slow-=dt;
+      e.x+=dt*(e.slow>0?72:142);
+    }
+    f.checkMines(dt);
+    r.enemies=r.enemies.filter(e=>e.hp>0);
+    stage.update(r,gore);
+    c.save();c.translate(270-site.x,179-site.y);
+    stage.ground(c,t,gore);
+    art.frontier!.roadObjects(c,r,{pad:-1,hover:-1,gun:-1,target:false,aim:null});
+    for(const e of r.enemies)drawDemonPortrait(c,e,art.foes[e.kind],t,gore);
+    for(const fx of r.effects)if(fx.type==='mine')detonate(c,fx.x,fx.y,fx.duration-fx.left,fx.seed,1.16);
+    stage.air(c,t,gore);
+    c.restore();
+  };
+}
+
 export function Showcase({enemy,index,gore}:{enemy:boolean;index:number;gore:boolean}){
   const canvas=useRef<HTMLCanvasElement>(null);
   const [replay,again]=useState(0);
-  const name=(enemy?foes:guns)[index].name;
+  const name=enemy?foes[index].name:reward(index).name;
   useEffect(()=>{
     const c=canvas.current!.getContext('2d')!;
-    const demo=new Run(0,false,1);
-    const subject=demo.spawn(index);
+    const trap=!enemy&&isTrap(index);
+    const demo=new Run(0,false,1,trap,trap);
+    const subject=demo.spawn(enemy?index:0);
     subject.x=subject.y=0;
     const art=loadArt(demo);
-    const assets=[warmAtlas(),art.guns[index],art.foes[index],art.foes[0],art.foes[1],art.foes[2],art.foes[7]];
+    const assets=[warmAtlas(),enemy?art.foes[index]:trap?art.foes[0]:art.guns[index],art.foes[0],art.foes[1],art.foes[2],art.foes[3],art.foes[7]];
     let start=-1,lastLoop=-1,frame=0;
     let draw:ReturnType<typeof range>|undefined;
     const animate=(now:number)=>{
@@ -112,15 +147,15 @@ export function Showcase({enemy,index,gore}:{enemy:boolean;index:number;gore:boo
       c.setTransform(2,0,0,2,0,0);
       c.lineCap='round';c.lineJoin='round';
       c.clearRect(0,0,width,height);
-      ambient(c,time,enemy?'#fe4215':guns[index].color);
+      ambient(c,time,enemy?'#fe4215':reward(index).color);
       if(enemy){
         monster(c,art,subject,time,gore);
       }else{
-        const cycle=2.26+(shots[index]-1)*guns[index].delay;
+        const cycle=trap?(index===MINE?2.5:4.2):2.26+(shots[index]-1)*guns[index].delay;
         const loop=Math.floor(time/cycle);
         if(lastLoop!==loop){
           lastLoop=loop;
-          draw=range(index,loop===0,art);
+          draw=(trap?trapRange:range)(index,loop===0,art);
         }
         draw!(c,time%cycle,gore);
       }

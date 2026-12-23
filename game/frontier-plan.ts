@@ -16,6 +16,9 @@ export class FrontierPlan extends Plan {
   pieces:Piece[]=[];
   pieceIndex=-1;
   drawing=false;
+  fork?:[number,number];
+  bypass:typeof this.line=[];
+  bonusTiles=0;
   editArea=new Set<number>();
   private area?:{road:number[];cells:Set<number>};
 
@@ -30,7 +33,7 @@ export class FrontierPlan extends Plan {
   }
   get budget(){
     const b=this.run.bonuses;
-    return Math.min(this.run.operation?.cap??24+b.roadCapBonus,this.map.start.length+this.run.cleared*2+b.startingRoadBonus);
+    return Math.min(this.run.operation?.cap??24+b.roadCapBonus+this.bonusTiles,this.map.start.length+this.run.cleared*2+b.startingRoadBonus+this.bonusTiles+Number((this.run.loadout?.rank??0)>=4));
   }
   get resettable(){return this.road.length>this.saved.length}
   get finished(){return !this.editing||this.road.length>=this.budget}
@@ -97,6 +100,24 @@ export class FrontierPlan extends Plan {
     return adjacent(this.end).some(i=>!used.has(i))||
       (this.road.length+2<=this.budget&&this.bends(0).size>0);
   }
+  // Check room before offering bonus tiles, even if the current budget is spent.
+  get surveySpace(){
+    const used=this.reserved();
+    if(adjacent(this.end).some(i=>!used.has(i)))return true;
+    return this.road.some((a,i)=>{
+      const b=this.road[i+1];
+      if(b===undefined)return false;
+      const side=Math.abs(a-b)===1?10:1;
+      return [side,-side].some(n=>adjacent(a).includes(a+n)&&adjacent(b).includes(b+n)&&
+        !used.has(a+n)&&!used.has(b+n));
+    });
+  }
+  blocksExit(kind:number,pad:number){
+    if(pad<0||this.road.length>=12||this.run.operation)return false;
+    const used=this.reserved();
+    const exits=adjacent(this.end).filter(i=>!used.has(i));
+    return exits.length>0&&exits.every(i=>i===pad||(artillery.includes(kind)&&adjacent(pad).includes(i)));
+  }
   edit(){
     if(!this.expandable||!super.edit())return false;
     // Keep the same framing while a finger is drawing. Include space for
@@ -108,22 +129,53 @@ export class FrontierPlan extends Plan {
     return true;
   }
   get piece(){return this.pieces[this.pieceIndex]}
+  forkOptions:number[][]=[];
+  private forkIndex=-1;
+  get forkPreview(){return this.forkIndex>=0?this.forkOptions[this.forkIndex]:undefined}
+  cycleFork(){
+    const choices=this.forkOptions;
+    if(!choices.length)return;
+    const index=(this.forkIndex+1)%choices.length;
+    this.previewPiece(-1);
+    this.forkIndex=index;
+    this.preview=this.trace(choices[index]);
+  }
   cycle(){
     if(this.pieces.length)this.previewPiece((this.pieceIndex+1)%this.pieces.length);
   }
   confirmPiece(){
+    const fork=this.forkPreview;
+    if(fork){
+      const start=fork.findIndex(i=>!this.road.includes(i));
+      if(start<1||!this.change(fork))return false;
+      this.fork=[fork[start-1],fork[start+2]];
+      if(!this.lock()){this.fork=undefined;this.undo();return false}
+      this.run.money+=100;
+      this.run.effect(sites[fork[start]],'text','#ffd365',1.4,{text:'FORK +100'});
+      return true;
+    }
     if(this.piece&&!this.addPiece(this.pieceIndex))return false;
     return this.resettable&&this.lock();
   }
   highlight(to:number){
-    if(!this.piece)super.highlight(to);
+    if(!this.piece&&this.forkIndex<0)super.highlight(to);
   }
   reset(){return this.open&&this.editing&&this.resettable&&this.change(this.saved.slice())}
   update(){
     this.map.entry={...sites[this.end]};
     this.pieceIndex=-1;
+    this.forkIndex=-1;
     this.pieces=[];
     super.update();
+    this.forkOptions=!this.fork&&this.editing&&!this.resettable&&this.road.length+2<=this.budget?
+      [...new Set(this.bends(0).values())]:[];
+    if(this.fork){
+      const a=this.road.indexOf(this.fork[0]),b=this.road.indexOf(this.fork[1]);
+      const branch=this.trace([...this.road.slice(0,a+1),...this.road.slice(b)]);
+      const offset=this.line.at(-1)!.dist-branch.at(-1)!.dist;
+      // Use distance to the common bunker for target order on both lanes.
+      this.bypass=branch.map(pt=>({...pt,dist:pt.dist+offset}));
+    }
   }
   protected choices(){
     if(this.finished)return;
@@ -150,6 +202,7 @@ export class FrontierPlan extends Plan {
     if(!this.pieces.length)this.pieces=this.moves.map(i=>({label:'One tile',tiles:[i,...this.road]}));
   }
   previewPiece(index:number){
+    this.forkIndex=-1;
     const piece=this.pieces[index];
     this.pieceIndex=piece?index:-1;
     this.hover=piece?-2:-1;

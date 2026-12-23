@@ -38,7 +38,7 @@ const labels:Record<keyof Options,[string,string]>={
   classical:['Classical mode','Swap heavy 180 BPM DnB for refined Baroque strings during carnage'],
   gore:['Cartoon gore','Arterial sprays, ribcages, hearts and demon chunks'],
   shake:['Screen shake','Camera kick on heavy impacts and boss slams'],
-  auto:['Auto waves','Send the next wave after 5 seconds']
+  auto:['Auto waves','3 seconds after Frontier planning, 5 in other modes']
 };
 export function Settings({options,toggle,close}:{options:Options;toggle:(k:keyof Options)=>void;close:()=>void}){
   return <div className="slab settings">

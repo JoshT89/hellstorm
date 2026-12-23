@@ -266,7 +266,20 @@ const guns = [
   }, .26, () => {
     pitch(0,.24,.46,562,244); pitch(.025,.213,.47,834,366);
     noise(0,.14,.67,2135,552);
-  }]
+    }],
+  // Skybreaker: alternating breeches, then an electrical airburst.
+  [.32,()=>{
+    for(const t of [0,.047]){
+      punch(t,.72,.62);clank(t,.47,1320,.095);
+      pitch(t,.17,.47,1370,236);noise(t,.12,.68,3900,670);
+    }
+    clank(.19,.31,810);
+  },.29,()=>{arc(0,.45,.19,810);crack(.01,.6,.72);noise(.04,.22,.35,4800,670);}],
+  // Breach Hammer: compressed gas, a low slug and the returning piston.
+  [.61,()=>{
+    punch(0,1.2,1.28);pitch(.004,.24,.91,190,32);noise(.006,.24,.75,3200,250);
+    clank(.27,.73,368,.18);clank(.39,.42,645);motor(.23,.28,.31,91,173);
+  },.32,()=>{punch(0,.81,1);stone(.01,.52,.26);}]
 ];
 
 
@@ -535,12 +548,14 @@ function finish(reverb) {
 const clips=[], index={};
 let cursor=0;
 function pack(group, recipes, versions) {
-  if(recipes.length!==12)throw Error('Expected 12 '+group+' entries');
+  if(recipes.length!==(group==='fire'||group==='impact'?14:12))throw Error('Unexpected '+group+' count');
   index[group]=recipes.map(([length,render],kind)=>{
     if(!render)return [];
     const offsets=[];
     for(let i=0;i<versions;i++){
-      seed=2089+350*clips.length;
+        // Keep the original variants stable when inserting the two extra guns.
+        const offset=group==='fire'?0:group==='impact'?4:6;
+        seed=2089+350*(kind>=12?500+clips.length:clips.length-offset);
       signal = new Float64Array(samples(length));
       render();
       clips.push(finish([5,6,10,11].includes(kind)&&group!=='fire'?2.45:1));

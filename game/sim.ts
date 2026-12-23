@@ -1,21 +1,23 @@
 import { foes, guns, missions, powers, type Coord, type Group, type Point } from "./data";
 import {Plan,minimum,radius} from "./planning";
-import {sites} from "./route";
+import {tour} from './expedition';
+import {adjacent,sites} from "./route";
 import {FrontierPlan} from "./frontier-plan";
 import {Frontier,encounters} from "./frontier";
 import {operations,proficiency,type Loadout} from "./career";
 import {computeResearch,type ResearchBonuses,type ResearchLevels} from "./research";
 
-export type Sound = "boom"|"click"|"build"|"alarm"|"wave"|"win"|"lose"|"power"|"supply"|"deal";
+export type Sound = "boom"|"click"|"build"|"alarm"|"wave"|"win"|"lose"|"power"|"supply"|"deal"|"snare"|"saw";
 export type Unit = Point & {
   pushes?:number;
   id:number; kind:number; hp:number; max:number; dist:number; face:number;
   slow:number; burn:number; burnDps:number; acid:number; flash:number; age:number; pulse:number; spawned:boolean;
-  mutated?:boolean;
+  mutated?:boolean; elite?:number; bypass?:boolean; brittle?:number;
 };
 export type Tower = Point & {
   pad:number; kind:number; level:number; path:number; target:number; cost:number; cooldown:number;
   face:number; flash:number; mark:number; heat:number; kills:number; linked?:boolean;
+  evolution?:number; shots?:number; crossfire?:boolean; sightline?:boolean;
   damage?:number; bonus?:number; haste?:number;
   researchBonus?:number; linkHaste?:number; linkedPair?:boolean; stun?:number; stunImmunity?:number;
 };
@@ -39,14 +41,16 @@ export interface CombatListener {
 export const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const point=([x,y]:Coord)=>({x,y});
 const round=(n:number)=>Math.round(n/5)*5;
+// Ground weapons cannot acquire flyers or hit them through secondary damage.
+const missesAir=(tower:Tower|undefined,e:Unit)=>e.kind===3&&(tower?.kind===2||tower?.kind===13);
 
 export function stats(t:Tower) {
   const g=guns[t.kind], force=t.path===1, tuned=t.path===2;
   return {
-    power:Math.round(g.damage*(force?1.9:1)*(t.level===3?1.8:1)*(1+(t.bonus??0))*(1+(t.researchBonus??0))),
+    power:Math.round(g.damage*(t.sightline?1.2:1)*(force?1.9:1)*(t.level===3?1.8:1)*(1+(t.bonus??0))*(1+(t.researchBonus??0))),
     range:Math.round(radius(t.kind,!!t.linked)*(tuned?1.28:1)*(t.level===3?1.1:1)),
     min:minimum(t.kind,!!t.linked),
-    delay:g.delay/(tuned?1.45:1)/(1+(t.haste??0)+(t.linkHaste??0)),
+    delay:g.delay/(tuned?1.45:1)/(1+(t.crossfire?.18:0)+(t.haste??0)+(t.linkHaste??0)),
     price:round(g.cost*(t.level===1?.9:1.45)), refund:Math.floor(t.cost*.8)
   };
 }
@@ -66,7 +70,10 @@ export class Run {
   bestStreak=0;
   bonuses:ResearchBonuses;
   maxLives:number;
-  queue:{at:number;kind:number;dist?:number}[]=[];
+  shield=false;
+  defeatHint='';
+  fires:(Point & {left:number;power:number;t:Tower})[]=[];
+  queue:{at:number;kind:number;dist?:number;elite?:number;bypass?:boolean}[]=[];
   time=0; elapsed=0; wave=0; lives=20; money:number; kills=0; total=0;
   id=0; shake=0; charge=[0,0]; boost=0; countdown=0; mod=-1;
   sound:(cue:Sound)=>void=()=>{};
@@ -90,12 +97,14 @@ export class Run {
     if(frontier){
       this.map={...this.map,waves:encounters(this.map.waves,mission)};
       const op=this.operation;
+      if(loadout?.tour&&!op&&!endless)this.map={...this.map,...tour[mission]};
+      this.shield=(loadout?.rank??0)>=3;
       if(op)this.map={...this.map,waves:op.groups,name:op.name,ending:'Challenge clear. '+guns[op.gun].name+' is available in the Armoury.'};
       this.pads=sites;
       this.plan=new FrontierPlan(this);
       this.route=this.plan.line;
       this.build([18,47,39][mission],0);
-      this.money=[110,50,15][difficulty]+this.bonuses.startCredits+(op?90:0);
+      this.money=[110,50,15][difficulty]+this.bonuses.startCredits+(op?90:0)+((loadout?.rank??0)>=1?30:0);
       this.frontier=new Frontier(this,seed);
       this.refreshSynergies();
     }else if(custom){
@@ -110,7 +119,16 @@ export class Run {
   get number(){return this.wave+Number(this.phase==="build")}
   get groups():Group[] {
     const i=Math.max(1,this.number);
-    if(!this.endless)return this.map.waves[i-1];
+    const f=this.frontier;
+    const augment=(groups:Group[])=>{
+      if(!f||!groups)return groups;
+      const packs:Group[]=[[1,6,.31],[2,2],[4,3]];
+      const list=groups.slice();
+      if(f.elite&&i>=5&&!this.operation)list.unshift(packs[f.variant]);
+      if(f.risk)list.unshift(f.bounty);
+      return list;
+    };
+    if(!this.endless)return augment(this.map.waves[i-1]);
     const pack:Group[]=[[0,10,.8],[1,7],[2,4],[3,8],[4,5],[5,9],[6,3],[7,8],[8,4]];
     const list:Group[]=[];
     for(let n=0;n<Math.min(7,Math.ceil(i/2));n++){
@@ -118,7 +136,7 @@ export class Run {
       list.push([kind,Math.ceil(count*(1+Math.min(.65,i*.027))),gap??Math.max(.32,.7-i*.025)]);
     }
     if(i%5===0)list.splice(1,0,[9+((i/5-1)%3),Math.ceil(i/20),2]);
-    return list;
+    return augment(list);
   }
   get scale(){
     const n=Math.max(0,this.wave-1);
@@ -127,7 +145,7 @@ export class Run {
       const op=this.operation;
       // Short challenges reach their peak earlier. Blackout lacks both
       // emergency powers, so leave room to respond with turret upgrades.
-      const pressure=op?(op.blackout?.82:1+n*(op.boss?.04:op.cap?.085:.145)):1;
+      const pressure=op?(op.blackout?.82:1+n*(op.boss?.04:op.cap?.085:.145)):1+Math.min(n,10)*[.012,.035,.058][this.difficulty];
       return (.88+this.mission*.14)*growth*[.76,1,1.34][this.difficulty]*pressure;
     }
     const curve=this.endless?1.123**n:(1+this.mission*.26)*1.107**n;
@@ -151,6 +169,15 @@ export class Run {
     for(const t of this.towers){
       t.researchBonus=rBonus+proficiency(this.loadout?.mastery[t.kind])*.04;
       t.linkedPair=paired.has(t.pad);
+      if(this.frontier){
+        const road=this.frontier.plan.road;
+        t.crossfire=adjacent(t.pad).filter(i=>road.includes(i)).length>=2;
+        const {min,range}=stats(t);
+        t.sightline=this.plan?.links.get(t.pad)?.type==='rear'&&road.some((id,i)=>
+          i>=2&&id-road[i-1]===road[i-1]-road[i-2]&&road.slice(i-2,i+1).every(cell=>{
+            const d=distance(t,sites[cell]);return d>=min&&d<=range;
+          }));
+      }
       t.linkHaste=t.linkedPair?this.bonuses.linkHasteBonus:0;
     }
   }
@@ -176,7 +203,9 @@ export class Run {
     if(this.money<price)return false;
     this.money-=price;t.cost+=price;
     if(t.level===1)t.path=path;
+    else if(this.frontier)t.evolution=path;
     t.level++;
+    this.refreshSynergies();
     this.effect(t,"pulse","#ffce35",.5,{size:116});
     this.sound("build");
     return true;
@@ -214,6 +243,15 @@ export class Run {
       }
       at+=.65;
     }
+    const f=this.frontier;
+    if(f){
+      const lane=this.queue.filter(q=>q.kind<9&&!q.dist);
+      if(f.plan.fork)lane.forEach((q,i)=>q.bypass=i%3===2);
+      if(f.elite&&lane.length){
+        const index=[0,Math.floor(lane.length/2),lane.length-1][f.variant];
+        lane[index].elite=f.variant+1;
+      }
+    }
     this.total=this.queue.length;
     this.phase="wave";
     this.countdown=0;
@@ -221,7 +259,8 @@ export class Run {
     this.sound("wave");
   }
   position(e:Unit){
-    const r=this.route;
+    const r=e.bypass&&this.frontier?.plan.bypass.length?this.frontier.plan.bypass:this.route;
+    e.dist=Math.max(e.dist,r[0].dist);
     let i=1;
     while(i<r.length-1 && e.dist>r[i].dist)i++;
     const a=r[i-1],b=r[i],f=(e.dist-a.dist)/(b.dist-a.dist);
@@ -229,10 +268,13 @@ export class Run {
     e.y=a.y+(b.y-a.y)*f;
     if(Math.abs(a.x-b.x)>8)e.face=b.x>a.x?1:-1;
   }
-  spawn(kind:number,dist=0,spawned=false){
-    const bossMultiplier=this.operation?.boss??(this.frontier?(1.9+.35*this.mission)*(this.difficulty===0?.74:1):1.25+.31*this.mission);
-    const hp=Math.round(foes[kind].hp*(kind>=9&&!this.endless ? bossMultiplier*[.69,1,1.42][this.difficulty] : this.scale));
-    const e:Unit={kind,id:++this.id,x:0,y:0,hp,max:hp,dist,face:1,slow:0,burn:0,burnDps:0,acid:0,age:0,pulse:0,flash:0,spawned};
+  spawn(kind:number,dist=0,spawned=false,bypass=false,elite=0){
+    // Return-tour siege leaders appear before the player has a full battery.
+    const earlySiege=this.loadout?.tour&&this.wave<this.map.waves.length;
+    const strength=earlySiege?Math.min(1,this.wave*.113):1;
+    const bossMultiplier=this.operation?.boss??(this.frontier?(1.9+.35*this.mission)*(this.difficulty===0?.58:1)*strength:1.25+.31*this.mission);
+    const hp=Math.round(foes[kind].hp*([1,1.6,2,3][elite])*(kind>=9&&!this.endless ? bossMultiplier*[.69,1,1.42][this.difficulty] : this.scale));
+    const e:Unit={kind,bypass,elite,id:++this.id,x:0,y:0,hp,max:hp,dist,face:1,slow:0,burn:0,burnDps:0,acid:0,age:0,pulse:0,flash:0,spawned};
     this.position(e);
     this.enemies.push(e);
     this.listener?.creature(e,"spawn",this.time);
@@ -250,8 +292,10 @@ export class Run {
     return e;
   }
   hit(e:Unit,damage:number,t?:Tower,area=false,burn=false){
-    if(e.hp<=0)return;
-    const armour=t&&![3,5,7].includes(t.kind)?foes[e.kind].armour:0;
+    if(e.hp<=0||missesAir(t,e))return;
+    const armour=t&&![3,5,7].includes(t.kind)&&!(t.kind===13&&t.evolution===2)?Math.max(foes[e.kind].armour,e.elite===2?.45:0):0;
+    if(e.slow>0&&t?.kind===2)damage*=1.25;
+    if((e.brittle??0)>0)damage*=1.3;
     const apExtra=(this.mod===0?.35:0)+this.bonuses.armourBonus;
     const bonus=(foes[e.kind].armour||e.kind>=9)?1+apExtra:1;
     const previous=e.hp;
@@ -271,10 +315,14 @@ export class Run {
     if(this.streak>this.bestStreak)this.bestStreak=this.streak;
     if(t)t.kills++;
     const bounty=e.spawned?0:foes[e.kind].bounty+(this.mod===1?2:0);
-    this.money+=bounty;
+    this.money+=bounty+(e.elite?25:0);
+    if(e.elite){
+      this.effect(e,"text","#ffce35",1.2,{text:"ELITE +25"});
+      if((this.loadout?.rank??0)>=2)this.charge=this.charge.map(n=>Math.max(0,n-5));
+    }
     this.listener?.wound(e,t,fraction,bounty,this.time,burn);
     if(e.kind>=9)this.effect(e,"rune","#ff2230",1.05,{size:170});
-    if(e.kind===4)for(const back of [0,51])this.spawn(0,Math.max(0,e.dist-back),true);
+    if(e.kind===4)for(const back of [0,51])this.spawn(0,Math.max(0,e.dist-back),true,e.bypass);
   }
   activate(index:number,pos?:Point){
     if(this.phase!=="wave"||this.charge[index]!==0||this.operation?.blackout)return false;
@@ -296,30 +344,57 @@ export class Run {
   fire(t:Tower){
     const {range,min,delay,power}=stats(t), k=t.kind;
     const candidates=this.enemies.filter(e=>{
-      if(e.hp<=0||e.x<32)return false;
+      if(e.hp<=0||e.x<32||missesAir(t,e))return false;
       const d=distance(e,t);
       return d<=range&&d>=min;
     });
     if(!candidates.length){t.heat=0;return}
     candidates.sort((a,b)=>t.target===0?b.dist-a.dist:t.target===1?b.hp-a.hp:t.target===2?a.dist-b.dist:distance(t,a)-distance(t,b));
+    if(k===12)candidates.sort((a,b)=>Number(b.kind===3)-Number(a.kind===3));
     const first=candidates[0];
     t.cooldown+=delay;
     t.face=first.x<t.x?1:-1;t.flash=.13;
     const targets=[first];
     const blast=(size:number)=>this.enemies.filter(e=>e.hp>0 && distance(first,e)<=size);
+    const a=t.evolution===1,b=t.evolution===2;
+    const ignite=(e:Unit,seconds:number,dps:number)=>{
+      e.burn=Math.max(e.burn,seconds);
+      e.burnDps=Math.max(e.burnDps,dps);
+    };
     switch(k){
-      case 1: for(const e of blast(92)){
-        if(e.kind!==5)e.slow=2;
+      case 0:{
+        t.shots=(t.shots??0)+1;
+        this.hit(first,power*(a&&t.shots%4===0?3:1),t);
+        if(b&&candidates[1]){
+          targets.push(candidates[1]);this.hit(candidates[1],power*.6,t);
+        }
+        break;
+      }
+      case 1: for(const e of blast(a?132:92)){
+        if(e.kind!==5){
+          e.slow=Math.max(e.slow,a?4:2);
+          if(b)e.brittle=2;
+        }
         this.hit(e,power,t,true);
       }break;
-      case 2: for(const e of blast(105))this.hit(e,power,t,true);break;
+      case 2:{
+        for(const e of blast(105))this.hit(e,power,t,true);
+        if(a)this.fires.push({x:first.x,y:first.y,left:4,power:power*.4,t});
+        if(b)for(let i=0;i<3;i++){
+          const angle=i*Math.PI*2/3;
+          const at={x:first.x+Math.cos(angle)*80,y:first.y+Math.sin(angle)*80};
+          this.effect(at,'pulse','#ff9040',.55,{size:90});
+          for(const e of this.enemies)if(distance(e,at)<90)this.hit(e,power*.45,t,true);
+        }
+        break;
+      }
       case 3:{
         const chain:Unit[]=[first];
-        for(let i=0;i<4;i++){
+        for(let i=0;i<(a?7:4);i++){
           const e=chain[i];
           if(!e)break;
           if(i>0)targets.push(e);
-          this.hit(e,power*(.82**i),t);
+          this.hit(e,power*(.82**i)*(b&&!i&&(foes[e.kind].armour||e.elite===2)?2:1),t);
           const next=this.enemies.find(o=>o.hp>0&&!chain.includes(o)&&distance(o,e)<178);
           if(next)chain.push(next);
         }
@@ -329,17 +404,35 @@ export class Run {
         const angle=Math.atan2(first.y-t.y,first.x-t.x);
         for(const e of candidates){
           if(Math.cos(angle-Math.atan2(e.y-t.y,e.x-t.x))<.76)continue;
-          if(e.kind!==8){e.burn=2;e.burnDps=power*1.75}
+          if(e.kind!==8||b)ignite(e,a?4:2,power*(a?3.5:1.75))
           this.hit(e,power,t,true);
         }
         break;
       }
-      case 6:for(const e of blast(97)){e.acid=4;this.hit(e,power,t,true)}break;
+      case 5:{
+        this.hit(first,power*(b&&first.hp<first.max*.4?2:1),t);
+        if(a){
+          const x=first.x-t.x,y=first.y-t.y,d=distance(first,t);
+          for(const e of candidates.slice(1)){
+            const dx=e.x-first.x,dy=e.y-first.y;
+            if(dx*x+dy*y>0&&Math.abs(dx*y-dy*x)<32*d){
+              targets.push(e);this.hit(e,power,t);
+            }
+          }
+        }
+        break;
+      }
+      case 6:for(const e of blast(a?145:97)){
+        e.acid=Math.max(e.acid,a?7:4);
+        if(b)ignite(e,3,power*.55);
+        this.hit(e,power,t,true);
+      }break;
       case 7:
-        t.heat=t.mark===first.id?Math.min(2,t.heat+delay):0;
+        t.heat=t.mark===first.id?Math.min(a?4:2,t.heat+delay):b?1:0;
         t.mark=first.id;this.hit(first,power*(1+t.heat),t);break;
-      case 8:for(const e of candidates.slice(0,4)){if(e!==first)targets.push(e);this.hit(e,power,t)}break;
-      case 9:for(const e of blast(125)){
+      case 8:for(const e of candidates.slice(0,a?7:4)){if(e!==first)targets.push(e);this.hit(e,power*(b&&e.kind>=9?2:1),t)}break;
+      case 9:for(const e of blast(a?200:125)){
+        if(b&&e.kind!==3&&e.kind!==5)e.slow=Math.max(e.slow,2);
         this.hit(e,power,t,true);
         if(e.hp>0&&e.kind<9&&e.kind!==3&&(e.pushes??0)<5){
           e.pushes=(e.pushes??0)+1;
@@ -348,12 +441,42 @@ export class Run {
         }
       }break;
       case 10:
-        for(const e of candidates)this.hit(e,power*(e.hp<e.max*.3?2:1),t,true);
+        for(const e of candidates){
+          if(b)ignite(e,3,power*.5);
+          this.hit(e,power*(e.hp<e.max*(a?.6:.3)?2:1),t,true);
+        }
         break;
       case 11:{
-        const next=candidates[1]??first;
+        const next=b?first:candidates[1]??first;
         targets.push(next);
-        for(const e of [first,next])this.hit(e,power*(e.kind>=9?1.35:1),t);
+        for(const e of [first,next]){
+          this.hit(e,power*(e.kind>=9?1.35:1),t);
+          if(a)for(const other of this.enemies)if(e!==other&&distance(e,other)<85)this.hit(other,power*.5,t,true);
+        }
+        break;
+      }
+      case 12:{
+        if(first.kind===3){
+          for(const e of blast(a?190:110))if(e.kind===3)this.hit(e,power*2,t);
+        }else this.hit(first,power,t);
+        const second=b&&candidates.slice(1).find(e=>e.hp>0);
+        if(second){
+          targets.push(second);
+          this.hit(second,power*(second.kind===3?2:1),t);
+        }
+        break;
+      }
+      case 13:{
+        const aim=Math.atan2(first.y-t.y,first.x-t.x);
+        for(const e of candidates){
+          if(Math.cos(aim-Math.atan2(e.y-t.y,e.x-t.x))<.84)continue;
+          this.hit(e,power*(distance(e,t)<=175?1.6:1)*(b&&e.kind>=9?1.5:1),t,true);
+          if(a&&e.hp>0&&e.kind<9&&(e.pushes??0)<5){
+            e.pushes=(e.pushes??0)+1;
+            e.dist=Math.max(0,e.dist-65);
+            this.position(e);
+          }
+        }
         break;
       }
       default:this.hit(first,power,t);
@@ -363,8 +486,9 @@ export class Run {
   advance(e:Unit,dt:number){
     const k=e.kind;
     e.age+=dt;e.pulse+=dt;
+    if(e.brittle)e.brittle=Math.max(0,e.brittle-dt);
     e.slow-=dt;e.acid-=dt;e.burn-=dt;e.flash-=dt;
-    if(e.burn>0)this.hit(e,e.burnDps*dt,undefined,false,true);
+    if(e.burn>0)this.hit(e,e.burnDps*dt,undefined,false,true);else e.burnDps=0;
     if(e.hp<=0)return;
     if(k===6&&e.pulse>=2){
       e.pulse=0;
@@ -380,7 +504,7 @@ export class Run {
       const minion=this.spawn(k===10?1:7,summonDist,true);
       this.scars.push({x:minion.x,y:minion.y,kind:"rift",left:5.5,duration:5.5,radius:96,seed:++this.id});
     }
-    let speed=foes[k].speed*(k===1?this.operation?.speed??1:1);
+    let speed=foes[k].speed*(e.elite===1?1.45:1)*(k===1?this.operation?.speed??1:1);
     if(k===9&&e.age%5>3.8&&e.age%5<=3.8+dt){
       this.listener?.creature(e,"skill",this.time);
       // Seismic Slam cracks the terrain and briefly EMP-stuns the nearest turret in Frontier.
@@ -429,7 +553,22 @@ export class Run {
     if(e.hp<e.max*.5)speed*=k===7?2:k===11?1.48:1;
     e.dist+=speed*dt*(e.slow>0?(k>=9?.78:.52):1);
     if(e.dist>=this.route[this.route.length-1].dist){
+      if(this.shield&&k<9){
+        this.shield=false;e.hp=0;
+        this.effect(e,'text','#80eaff',1.3,{text:'SHIELD BLOCK'});
+        return;
+      }
       this.lives=Math.max(0,this.lives-foes[k].hit);
+      if(!this.lives&&this.frontier){
+        const tip=k>=9?'Set a Longshot to Strong and save Overdrive for the boss.':
+          e.bypass?'Cover the shortcut where it joins the main road.':
+          k===3?'Use Arc coil or Shredder. Nightwings fly over mines and mortar fire.':
+          k===5?'Ice cannot slow a Wraith. Cover the last bend with rapid fire.':
+          foes[k].armour?'Aim a Longshot at the strongest demon to pierce armour.':
+          k===6?'Target the healer before its next pulse.':
+          'Place Frostbite ahead of Hellfire for 25% more shell damage.';
+        this.defeatHint=foes[k].name+' broke through on wave '+this.wave+'. '+tip;
+      }
       e.hp=0;this.shake=10;
       this.carnage=Math.min(1,this.carnage+.45);
       this.sound("alarm");
@@ -454,7 +593,7 @@ export class Run {
     if(this.complete)return;
     this.advanceEffects(dt);
     if(this.phase==="build"){
-      if(auto&&this.wave>0&&!this.needsMod&&!this.plan?.editing&&(!this.frontier||this.frontier.ready)&&(this.countdown-=dt)<=0)this.begin();
+      if(auto&&!this.frontier?.pressure&&this.wave>0&&!this.needsMod&&!this.plan?.editing&&(!this.frontier||this.frontier.ready)&&(this.countdown-=dt)<=0)this.begin();
       return;
     }
     this.elapsed+=dt;
@@ -462,10 +601,15 @@ export class Run {
     this.boost=Math.max(0,this.boost-dt);
     while(this.queue.length&&this.elapsed>=this.queue[0].at){
       const next=this.queue.shift()!;
-      this.spawn(next.kind,next.dist);
+      this.spawn(next.kind,next.dist,false,next.bypass,next.elite);
     }
     for(const e of [...this.enemies])if(e.hp>0)this.advance(e,dt);
-    this.frontier?.checkMines();
+    for(const fire of this.fires){
+      for(const e of this.enemies)if(e.hp>0&&distance(e,fire)<=105)this.hit(e,fire.power*dt,fire.t,true,true);
+      fire.left-=dt;
+    }
+    this.fires=this.fires.filter(a=>a.left>0);
+    this.frontier?.checkMines(dt);
     this.frontier?.tickLandmarks(dt);
     if(!this.lives){this.phase="defeat";this.sound("lose");return}
     for(const t of this.towers){
@@ -480,11 +624,22 @@ export class Run {
     }
     this.enemies=this.enemies.filter(e=>e.hp>0);
     if(this.queue.length===0&&this.enemies.length===0){
+      this.fires=[];
+      const f=this.frontier;
+      if(f?.pressure){
+        this.lives=Math.max(0,this.lives-f.pressure);
+        this.effect(this.route.at(-1)!,'text','#ff7142',1.6,{text:'GATE BURN −'+f.pressure});
+        if(!this.lives){
+          this.defeatHint='Gate burn destroyed the bunker. Extend to '+f.required+' tiles before wave '+this.wave+' to prevent that damage.';
+          this.phase='defeat';this.sound('lose');return;
+        }
+      }
+      if(f?.risk)this.money+=95;
       if(!this.endless&&this.wave===this.map.waves.length){
         this.phase="victory";this.sound("win");return;
       }
       const reward=this.frontier?30+this.wave*2:70+this.wave*6;
-      this.money+=reward;this.countdown=5;
+      this.money+=reward;this.countdown=f?3:5;
       if(!this.frontier)this.effect({x:836,y:199},"text","#fff4ba",2.1,{text:"WAVE CLEAR    +"+reward});
       this.phase="build";this.sound("build");
       this.frontier?.next();

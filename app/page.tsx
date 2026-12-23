@@ -9,11 +9,12 @@ import {Battle} from './battle';
 import {Showcase} from './showcase';
 import {ResearchLab} from './research-lab';
 import {nextCost,rankOf,researchNodes,spentIntel,type ResearchId} from '../game/research';
-import {bank,career,operations,prepare,type Checkpoint} from '../game/career';
+import {tour} from '../game/expedition';
+import {migrate,bank,career,operations,prepare,type Checkpoint} from '../game/career';
 import {Armoury,Challenges,LoadoutBar} from './armoury';
 import {artillery} from '../game/supply';
 import {radius,minimum} from '../game/planning';
-import {encounters} from '../game/frontier';
+import {encounters,dropSprite,isTrap,MINE,SNARE,SAW,reward,trapRadius} from '../game/frontier';
 
 const saveKey="hellfront.2089.v1";
 type Screen='home'|'campaign'|'endless'|'research'|'codex'|'settings'|'battle'|'armoury'|'challenges';
@@ -31,35 +32,42 @@ function Embers(){
     <i key={i} style={{left:(i*61%101)+'%',bottom:((i*37)%89-15)+'%',animationDuration:(3+(i%13)*.43)+'s',animationDelay:-(i*13%17)+'s',width:2+i%4}}/>)}</div>
 }
 function Codex({back,gore,custom}:{back:()=>void;gore:boolean;custom:boolean}){
-  const [enemy,change]=useState(false),[index,pick]=useState(0);
-  const items=enemy?foes:guns,g=guns[index],e=foes[index],kind=enemy?"h":"a";
+  const [tab,change]=useState(0),[index,pick]=useState(0);
+  const enemy=tab===2,trap=tab===1;
+  const ids=trap?[MINE,SNARE,SAW]:[...(enemy?foes:guns).keys()];
+  const g=guns[index],e=foes[index],kind=enemy?"h":trap?"d":"a";
+  const current=enemy?e:reward(index);
   const near=minimum(index,custom);
-  const detail=enemy?[["Base HP",e.hp],["Speed",e.speed],["Base hit",e.hit]]:[["Damage",g.damage],["Range",(near?near+'–':'')+radius(index,custom)],["Rate",(1/g.delay).toFixed(1)+"/s"]];
+  const detail=enemy?[["Base HP",e.hp],["Speed",e.speed],["Base hit",e.hit]]:
+    trap?[["Targets",index===SNARE?"Air":"Ground"],["Radius",trapRadius(index)],["Duration",index===MINE?"Burst":index===SNARE?"4s":"3s"]]:
+    [["Damage",g.damage],["Range",(near?near+'–':'')+radius(index,custom)],["Rate",(1/g.delay).toFixed(1)+"/s"]];
   return <section className="inner codex">
     <Back go={back}/>
-    <div className="row heading"><h1>Codex</h1><div className="tabs">{['Defences','Demons'].map((name,i)=>
-      <button key={i} className={Number(enemy)===i?'on':''} onClick={()=>{change(i===1);pick(0)}}>{i===0?<Crosshair/>:<Skull/>}{name}</button>)}</div></div>
+    <div className="row heading"><h1>Codex</h1><div className="tabs">{['Guns','Traps','Demons'].map((name,i)=>
+      <button key={i} className={tab===i?'on':''} aria-pressed={tab===i} onClick={()=>{change(i);pick(i===1?MINE:0)}}>{i===0?<Crosshair/>:i===1?<Shield/>:<Skull/>}{name}</button>)}</div></div>
     <div className="codex-body">
-      <div className="collection">{items.map((item,i)=><button key={i} className={index===i?'chosen':''} onClick={()=>pick(i)}>
-        <Sprite i={i} kind={kind}/><b>{item.name}</b>
+      <div className={'collection'+(trap?' trap-list':'')}>{ids.map(i=><button key={i} className={index===i?'chosen':''} onClick={()=>pick(i)}>
+        <Sprite i={isTrap(i)?dropSprite(i):i} kind={kind}/><b>{enemy?foes[i].name:reward(i).name}</b>
       </button>)}</div>
       <article className="slab entry">
         <Showcase enemy={enemy} index={index} gore={gore}/>
-        <div className="row"><label>{enemy?e.trait:g.tag}</label>{!enemy&&<Cost n={g.cost}/>}</div>
-        <h2>{items[index].name}</h2>
-        <p>{items[index].desc}{!enemy&&custom&&(' '+(artillery.includes(index)?
+        <div className="row"><label>{enemy?e.trait:reward(index).tag}</label>{trap?<small>Frontier drop</small>:!enemy&&<Cost n={g.cost}/>}</div>
+        <h2>{current.name}</h2>
+        <p>{current.desc}{trap?' Place on a free road tile between the portal and bunker.':!enemy&&custom&&(' '+(artillery.includes(index)?
           'Place behind a frontline tower.'+(near?' Cannot target inside the red ring.':''):'Build directly beside the road.'))}</p>
         <div className="numbers">{detail.map(([title,val])=><div key={title}><small>{title}</small><strong>{val}</strong></div>)}</div>
       </article>
     </div>
   </section>
 }
-function Briefing({save,endless,selected,select,difficulty,mode,toggleResearch,openResearch,edit,go,back}:{
+function Briefing({second,toggleTour,save,endless,selected,select,difficulty,mode,toggleResearch,openResearch,edit,go,back}:{
+  second:boolean;toggleTour:()=>void;
   edit:()=>void;
   save:Profile;endless:boolean;selected:number;select:(i:number)=>void;difficulty:(i:number)=>void;
   mode:(custom:boolean,frontier?:boolean)=>void;toggleResearch:()=>void;openResearch:()=>void;go:()=>void;back:()=>void;
 }){
-  const m=missions[selected];
+  const theatres=second?missions.map((level,i)=>({...level,...tour[i]})):missions;
+  const m=theatres[selected];
   const invested=spentIntel(save.research);
   return <section className="inner briefing">
     <div className="row">
@@ -70,11 +78,15 @@ function Briefing({save,endless,selected,select,difficulty,mode,toggleResearch,o
       </div>
     </div>
     <div className="row heading">
-      <h1>{endless?'Choose arena':'Select mission'}</h1>
+      <h1>{endless?'Choose arena':second?'Return tour':'Select mission'}</h1>
       <div className="tabs">{levels.map((name,i)=><button key={i} className={save.difficulty===i?'on':''} onClick={()=>difficulty(i)}>{name}</button>)}</div>
     </div>
-    <div className="missions">{missions.map((level,i)=>{
-      const locked=!endless&&i>0&&!save.stars[i-1];
+    {save.frontier&&!endless&&<button className="tour-switch" disabled={!save.stars[0]} onClick={toggleTour}>
+      {second?'← First tour':save.stars[0]?'Return tour →':'Clear '+missions[0].name+' to unlock the return tour'}
+      <small>{second?'10 waves per mission · +80 Intel per first clear':'3 additional missions'}</small>
+    </button>}
+    <div className="missions">{theatres.map((level,i)=>{
+      const locked=second?!save.stars[i]:!endless&&i>0&&!save.stars[i-1];
       return <button disabled={locked} key={i} className={selected===i?'chosen':''} onClick={()=>select(i)}>
         <div className="map-art" style={{backgroundImage:'url(/'+level.art+(save.custom||save.frontier?'-open':'')+'.webp)'}}>
           <Sprite kind="h" i={i+9}/>
@@ -82,7 +94,7 @@ function Briefing({save,endless,selected,select,difficulty,mode,toggleResearch,o
         </div>
         <div className="mission-info">
           <small>{level.place}</small><h3>{level.name}</h3>
-          <div className="row">{locked?<small>Clear {missions[i-1].name}</small>:endless?<small>Best wave &nbsp; {(save.frontier?save.frontierBest:save.custom?save.routeBest:save.best)[i]}</small>:<><small>{save.frontier?encounters(level.waves,i).length:level.waves.length} waves</small><Stars count={save.stars[i]}/></>}</div>
+          <div className="row">{locked?<small>Clear {missions[second?i:i-1].name}</small>:endless?<small>Best wave &nbsp; {(save.frontier?save.frontierBest:save.custom?save.routeBest:save.best)[i]}</small>:<><small>{!second&&save.frontier?encounters(level.waves,i).length:level.waves.length} waves</small><Stars count={second?save.career?.tour?.[i]??0:save.stars[i]}/></>}</div>
         </div>
       </button>
     })}</div>
@@ -92,8 +104,8 @@ function Briefing({save,endless,selected,select,difficulty,mode,toggleResearch,o
         <button aria-pressed={!save.frontier&&save.custom} className={!save.frontier&&save.custom?'on':''} onClick={()=>mode(true)}>Build your route</button>
         <button aria-pressed={!save.frontier&&!save.custom} className={!save.frontier&&!save.custom?'on':''} onClick={()=>mode(false)}>Classic</button>
       </div>
-      <p>{save.frontier?'Choose a drop each level. Extend the road to push the portal back and reclaim salvage.':save.custom?'Shape the road between waves. Connect artillery to your front line.':'Use a fixed road and build any weapon on the marked pads.'}</p>
-      {(invested>0||career(save).mastery.some(n=>n>=3))&&<button className={'rd-toggle'+(save.useResearch?' on':'')} onClick={toggleResearch}>
+      <p>{save.frontier?'Lengthen the road to prevent gate burn. Corners boost fire rate. Straight roads boost rear guns.':save.custom?'Shape the road between waves. Connect artillery to your front line.':'Use a fixed road and build any weapon on the marked pads.'}</p>
+      {(invested>0||(save.career?.waves??0)>=5||career(save).mastery.some(n=>n>=3))&&<button className={'rd-toggle'+(save.useResearch?' on':'')} onClick={toggleResearch}>
         <Cpu size={15}/>R&amp;D {save.useResearch?'Active':'Off'}
       </button>}
     </div>
@@ -110,6 +122,7 @@ function Briefing({save,endless,selected,select,difficulty,mode,toggleResearch,o
 export default function Game(){
   const [screen,show]=useState<Screen>("home"),[save,set]=useState(fresh),[loaded,ready]=useState(false);
   const [selected,select]=useState(0),[endless,loop]=useState(false),[session,restart]=useState(0);
+  const [second,setTour]=useState(false);
   const [challenge,choose]=useState(0),[op,operation]=useState<number>();
   const [origin,from]=useState<Screen>('home'),[labOrigin,labFrom]=useState<Screen>('home');
   function edit(){from(screen==='battle'?'home':screen);show('armoury')}
@@ -118,7 +131,7 @@ export default function Game(){
   useEffect(()=>{
     try{
       const s=JSON.parse(localStorage.getItem(saveKey)||'null');
-      if(s&&Array.isArray(s.stars)&&Array.isArray(s.best))set({...fresh,...s,options:{...defaults,...s.options}});
+      if(s&&Array.isArray(s.stars)&&Array.isArray(s.best))set(migrate({...fresh,...s,options:{...defaults,...s.options}}));
     }catch{stored(false)}
     ready(true);
     const sync=()=>fullscreen(!!document.fullscreenElement);
@@ -161,7 +174,7 @@ export default function Game(){
   function open(to:Screen){
     if(to==='armoury'){edit();return}
     if(to==="endless"||to==="campaign"){
-      loop(to==="endless");
+      setTour(false);loop(to==="endless");
       select(to==="endless"?0:Math.min(2,save.stars.filter(Boolean).length));
     }
     show(to);
@@ -192,7 +205,7 @@ export default function Game(){
             {i===0?<ChevronsRight strokeWidth={3.5}/>:to==='armoury'&&canAffordRD?null:<i/>}
           </button>)}</nav>
       </div>
-      <div className="version"><i/>V.4.0 · Hellfront Frontier</div>
+      <div className="version"><i/>V.5.0 · Hellfront Frontier</div>
       <div className="utilities">
         <MusicModeBtn classical={save.options.classical} toggle={()=>{
           set(prev=>({...prev,options:{...prev.options,music:true,classical:!prev.options.classical}}));
@@ -208,8 +221,13 @@ export default function Game(){
     {screen==="armoury"&&<Armoury save={save} back={()=>show(origin)} research={lab} change={deck=>set({...save,career:{...career(save),deck}})} challenge={n=>{choose(n);show('challenges')}}/>}
     {screen==="challenges"&&<Challenges save={save} back={home} edit={edit} selected={challenge} choose={choose} difficulty={difficulty=>set({...save,difficulty})} start={()=>{loop(false);deploy(operations[challenge].map,challenge)}}/>}
     {screen==="codex"&&<Codex back={home} gore={save.options.gore} custom={save.custom||save.frontier}/>}
-    {(screen==="campaign"||screen==="endless")&&<Briefing endless={endless} selected={selected} select={select} difficulty={difficulty=>set({...save,difficulty})} mode={(custom,frontier=false)=>set({...save,custom,frontier})} toggleResearch={()=>set(prev=>({...prev,useResearch:!prev.useResearch}))} openResearch={lab} edit={edit} go={()=>deploy(selected)} save={save} back={home}/>}
-    {screen==="battle"&&<Battle frontier={op!==undefined||save.frontier} custom={save.custom} key={session} mission={selected} endless={endless} difficulty={save.difficulty} options={save.options} research={save.useResearch?save.research:undefined} loadout={op!==undefined||save.frontier?prepare(save,op):undefined} toggle={toggle} deploy={i=>deploy(i,op)} record={record} home={home} missions={()=>open(op!==undefined?'challenges':endless?"endless":"campaign")} openResearch={lab} edit={edit}/>}
+    {(screen==="campaign"||screen==="endless")&&<Briefing second={second} toggleTour={()=>{setTour(!second);select(0)}} endless={endless} selected={selected} select={select} difficulty={difficulty=>set({...save,difficulty})} mode={(custom,frontier=false)=>{if(!frontier)setTour(false);set({...save,custom,frontier})}} toggleResearch={()=>set(prev=>({...prev,useResearch:!prev.useResearch}))} openResearch={lab} edit={edit} go={()=>deploy(selected)} save={save} back={home}/>}
+    {screen==="battle"&&<Battle frontier={op!==undefined||save.frontier} custom={save.custom} key={session} mission={selected} endless={endless} difficulty={save.difficulty} options={save.options} research={save.useResearch?save.research:undefined} loadout={op!==undefined||save.frontier?prepare(save,op,second&&!endless&&op===undefined):undefined} toggle={toggle} deploy={i=>deploy(i,op)} record={record} home={home} missions={()=>{
+      if(second&&op===undefined&&!endless){
+        const next=save.stars.findIndex((stars,i)=>stars&&!save.career?.tour?.[i]);
+        select(next<0?selected:next);show('campaign');
+      }else open(op!==undefined?'challenges':endless?"endless":"campaign");
+    }} openResearch={lab} edit={edit}/>}
     {!storage&&<small className="no-store">Local saving unavailable</small>}
   </main>
 }
