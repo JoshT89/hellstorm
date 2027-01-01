@@ -3,7 +3,7 @@ import {
   ArrowRight,Check,ChevronsUp,ChevronRight,Cpu,Crosshair,
   Eye,Flame,Hammer,Map,PackageOpen,Radar,RotateCcw,Route,Shield,Sparkles,Sun,Swords,Undo2,X,Zap
 } from 'lucide-react';
-import {guns,foes,isBoss,powers} from '../game/data';
+import {guns,foes,isBoss,powers,waveThreats} from '../game/data';
 import {MINE,CHRONO,PYRE,AMMO,isTrap,dropSprite,reward,descriptions,category,cardInsight,boostPercent} from '../game/frontier';
 import {MUTATIONS} from '../game/expedition';
 import type {FrontierPlan} from '../game/frontier-plan';
@@ -99,6 +99,7 @@ export function SupplyChoice({r,pick,inspect,refresh,drag,dragging}:{r:Run;dragg
           <div>
             <small>Wave {r.number}{f.elite?' · '+MUTATIONS[f.variant].name:''}</small>
             <b>{boss?foes[boss[0]].name+' (Boss)':f.ambush?'Dual portals active':r.groups.length===1?foes[r.groups[0][0]].name+' × '+r.groups[0][1]:r.groups.reduce((a,g)=>a+g[1],0)+' demons'}</b>
+            <span className="threat-badges">{waveThreats(r.groups).map(b=><i key={b.label} className={'tb tb-'+b.tone}>{b.label}</i>)}</span>
           </div>
         </div>
         <div className="drop-actions">
@@ -179,7 +180,11 @@ export function FrontierOrders({r,focus,auto,showCards,confirm,clear,refresh,for
   const shrouded=f.landmarks.filter(l=>!l.reclaimed).length;
   return <div className="command-strip">
     <button className="forecast" onClick={forecast} aria-label={'Preview wave '+r.number}>
-      <div><small>{build?'Incoming':'In combat'}</small><strong>Wave {r.number}<em>/{r.endless?'∞':r.map.waves.length}</em></strong></div>
+      <div>
+        <small>{build?'Incoming':'In combat'}</small>
+        <strong>Wave {r.number}<em>/{r.endless?'∞':r.map.waves.length}</em></strong>
+        <span className="threat-badges">{waveThreats(r.groups).map(b=><i key={b.label} className={'tb tb-'+b.tone}>{b.label}</i>)}</span>
+      </div>
       <div className="icons">{r.groups.slice(0,4).map(([type],i)=><Sprite kind="h" key={i} i={type}/>)}</div><ChevronRight/>
     </button>
     {build?<div className="cmd-buttons">

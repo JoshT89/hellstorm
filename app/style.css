@@ -19,7 +19,7 @@ label{gap:9px;color:var(--hot);letter-spacing:2px}
 label svg{width:18px;height:18px}
 small{color:#b8b1a9}
 .row{justify-content:space-between;gap:10px}
-main{position:relative;isolation:isolate;min-height:100vh;min-height:100dvh;overflow:hidden}
+main{position:relative;isolation:isolate;min-height:100vh;min-height:100dvh;overflow:clip}
 .home,.combat{height:100dvh;user-select:none}
 .poster{position:absolute;inset:0;z-index:-3;background:#110e0d url(/menu.webp) center/100% 100% no-repeat}
 .home .poster{animation:posterDrift 26s ease-in-out infinite alternate;transform-origin:center center;will-change:transform}
@@ -110,7 +110,8 @@ h3{font-size:clamp(26px,3.8vmin,46px)}
 .brief{display:flex;align-items:center;gap:5%;margin-top:3vh}
 .brief>div{flex:1}
 .brief .primary{min-width:22%}
-.codex-body{grid-template-columns:1.65fr 1fr}
+.codex-body{grid-template-columns:1.65fr 1fr;align-items:start}
+@media(min-width:801px){.codex .entry{position:sticky;top:18px}}
 .collection{grid-template-columns:repeat(4,1fr);gap:10px}
 .collection button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:120px;padding:8px;font-size:clamp(15px,1.25vw,21px)}
 .collection .sprite{height:clamp(76px,13.7vmin,166px)}

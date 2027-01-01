@@ -8,7 +8,7 @@ import {Frontier,encounters} from "./frontier";
 import {operations,proficiency,type Loadout} from "./career";
 import {computeResearch,type ResearchBonuses,type ResearchLevels} from "./research";
 
-export type Sound = "boom"|"click"|"build"|"alarm"|"wave"|"win"|"lose"|"power"|"supply"|"deal"|"snare"|"saw"|"chrono"|"pyre"|"purge";
+export type Sound = "boom"|"click"|"build"|"alarm"|"wave"|"win"|"lose"|"power"|"supply"|"deal"|"snare"|"saw"|"chrono"|"pyre"|"purge"|"shatter"|"sear"|"boss";
 export type Unit = Point & {
   pushes?:number;
   id:number; kind:number; hp:number; max:number; dist:number; face:number;
@@ -40,7 +40,7 @@ export interface CombatListener {
   volley(t:Tower, targets:Unit[], radius:number, at:number):void;
   wound(e:Unit, source:Tower|undefined, fraction:number, bounty:number, at:number, burn:boolean):void;
   creature(e:Unit, action:"spawn"|"skill", at:number):void;
-  react?(e:Unit, text:string, color:string, stroke:string, at:number):void;
+  react?(e:Unit, text:string, color:string, stroke:string, at:number, vfx?:string):void;
 }
 export const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const point=([x,y]:Coord)=>({x,y});
@@ -326,6 +326,7 @@ export class Run {
         left:3.4,duration:3.4
       };
       this.effect(e,"rune",this.alert.color,.95,{size:148});
+      if(this.phase==="wave")this.sound("boss");
     }
     return e;
   }
@@ -343,7 +344,8 @@ export class Run {
         this.effect(e,"rune","#fff08c",.9,{size:150});
         this.sound("chrono");
       }
-      if(rx.callout)this.listener?.react?.(e,rx.callout.text,rx.callout.color,rx.callout.stroke,this.time);
+      if(rx.sfx)this.sound(rx.sfx);
+      if(rx.callout)this.listener?.react?.(e,rx.callout.text,rx.callout.color,rx.callout.stroke,this.time,rx.vfx);
     }
     const armour=t&&![3,5,7,15].includes(t.kind)&&!(t.kind===13&&t.evolution===2)&&!(t.kind===17&&t.evolution===2)&&!(t.kind===19&&t.evolution===2)?Math.max(foes[e.kind].armour,e.elite===2?.45:0):0;
     if(e.slow>0&&t?.kind===2)damage*=1.25;

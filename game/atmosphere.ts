@@ -5,6 +5,7 @@ import {arc, clamp, glow, noise, oval, streak, TAU, type Brush} from './ink';
 import type {Run} from './sim';
 
 const {sin, cos, PI} = Math;
+const vignetteCache = new WeakMap<Brush, CanvasGradient>();
 
 // Ground-level atmospheric shadows, sweeping facility searchlights, magma floor
 // bloom, and additive light bounce pools beneath towers, fires, bosses, and elites.
@@ -57,7 +58,7 @@ export function drawGroundAtmosphere(c: Brush, r: Run) {
       const y = 140 + i * 225 + sin(t * 0.45 + i) * 32;
       glow(c, x, y, 240, '#6ce6ff', 0.065, 0.42);
     }
-  } else {
+  } else if (r.mission === 2) {
     // The Maw: pulsing hellfire magma floor bloom radiating from top & bottom cliffs.
     const pulse = 0.5 + 0.5 * sin(t * 3.1);
     const topGlow = c.createLinearGradient(0, 0, 0, 220);
@@ -194,7 +195,7 @@ export function drawAirAtmosphere(c: Brush, r: Run, impactFlash: number, opts: O
       }
     }
     c.globalAlpha = 1;
-  } else {
+  } else if (r.mission === 2) {
     // The Maw: drifting glowing ash & cinder storm + periodic distant crimson hell-lightning.
     for (let i = 0; i < 16; i++) {
       const spd = 110 + noise(i * 13) * 140;
@@ -278,9 +279,13 @@ export function drawAirAtmosphere(c: Brush, r: Run, impactFlash: number, opts: O
   }
 
   // Subtle permanent cinematic comic-panel edge vignette grounding the board.
-  const vig = c.createRadialGradient(W * 0.5, H * 0.5, H * 0.42, W * 0.5, H * 0.5, W * 0.66);
-  vig.addColorStop(0, 'rgba(10, 5, 8, 0)');
-  vig.addColorStop(1, 'rgba(10, 5, 8, 0.28)');
+  let vig = vignetteCache.get(c);
+  if (!vig) {
+    vig = c.createRadialGradient(W * 0.5, H * 0.5, H * 0.42, W * 0.5, H * 0.5, W * 0.66);
+    vig.addColorStop(0, 'rgba(10, 5, 8, 0)');
+    vig.addColorStop(1, 'rgba(10, 5, 8, 0.28)');
+    vignetteCache.set(c, vig);
+  }
   c.fillStyle = vig;
   c.fillRect(0, 0, W, H);
 

@@ -1,4 +1,4 @@
-import {W,H,foes,guns,type Options,type Point} from './data';
+import {W,H,foes,guns,isBoss,type Options,type Point} from './data';
 import {stats,type Run,type Fx,type Scar} from './sim';
 import {drawField,network,rangeOverlay} from './field';
 import {arc,cell,Cell,clamp,ease,gleam,glow,lightning,loadImage,noise,oval,shower,streak,TAU,warmAtlas,type Brush} from './ink';
@@ -198,11 +198,71 @@ function effects(c:Brush,f:Fx){
   }
   c.restore();
 }
+function drawDrumLinks(c:Brush,r:Run,active:number,kind:number){
+  const t=r.time;
+  const selected=r.tower(active);
+  const drawBeam=(ax:number,ay:number,bx:number,by:number,strong:boolean,preview=false)=>{
+    c.save();
+    c.strokeStyle=preview?'#ffda5c88':strong?'#ffe278cc':'#ffbe385a';
+    c.lineWidth=preview?2.6:strong?3.6:2.1;
+    if(preview)c.setLineDash([8,7]);
+    const mx=(ax+bx)*.5, my=(ay+by)*.5-22;
+    c.beginPath();c.moveTo(ax,ay-14);c.quadraticCurveTo(mx,my,bx,by-14);c.stroke();
+    c.setLineDash([]);
+    if(!preview){
+      const u=(t*(strong?1.5:0.85))%1;
+      const iu=1-u;
+      const px=iu*iu*ax+2*iu*u*mx+u*u*bx;
+      const py=iu*iu*(ay-14)+2*iu*u*my+u*u*(by-14);
+      glow(c,px,py,strong?18:11,'#ffd84c',strong?.75:.45);
+      oval(c,px,py,strong?4.2:2.8,strong?4.2:2.8,'#fff8cc');
+    }
+    c.restore();
+  };
+  for(const d of r.towers){
+    if(d.kind!==18)continue;
+    const rad=stats(d).range;
+    for(const ally of r.towers){
+      if(ally===d)continue;
+      if(Math.hypot(ally.x-d.x,ally.y-d.y)<=rad){
+        const strong=selected===d||selected===ally;
+        drawBeam(d.x,d.y,ally.x,ally.y,strong,false);
+      }
+    }
+  }
+  if(active>=0&&!r.tower(active)&&kind===18){
+    const pad=r.pads[active];
+    if(pad){
+      const rad=guns[18].range;
+      for(const ally of r.towers){
+        if(Math.hypot(ally.x-pad.x,ally.y-pad.y)<=rad){
+          drawBeam(pad.x,pad.y,ally.x,ally.y,true,true);
+        }
+      }
+    }
+  }
+}
+
+function drawDynamicLights(c:Brush,r:Run,stage:Stage,clock:number){
+  c.save();
+  c.globalCompositeOperation='lighter';
+  for(const l of stage.lights(clock)){
+    glow(c,l.x,l.y,l.r,l.color,l.alpha,.62);
+  }
+  for(const t of r.towers){
+    if(t.kind===18)glow(c,t.x,t.y,stats(t).range*.72,'#ffb830',.08+.04*sin(clock*5+t.pad),.6);
+  }
+  c.restore();
+}
+
+const carnageCache=new WeakMap<Brush,CanvasGradient>();
+
 function pads(c:Brush,r:Run,art:Art,focus:Focus){
   const active=focus.target?-1:focus.pad!==-1?focus.pad:focus.hover;
   const kind=focus.gun>=0?focus.gun:focus.pad>=0?focus.preview??-1:-1;
   if(r.plan)network(c,r,focus);
   if(active!==-1)rangeOverlay(c,r,active,kind);
+  drawDrumLinks(c,r,active,kind);
   const boardScale=r.plan?.grid.padScale??1;
   for(let i=0;i<r.pads.length;i++){
     const {x,y}=r.pads[i],chosen=i===active;
@@ -304,14 +364,20 @@ export function paint(c:Brush,r:Run,art:Art,focus:Focus,opts:Options){
   stage.air(c,clock,opts.gore);
   art.frontier?.airdrop(c,r);
   art.frontier?.drawDivineLight(c,r);
+  drawDynamicLights(c,r,stage,clock);
   drawAirAtmosphere(c,r,stage.impactFlash,opts);
   // Subtle crimson carnage edge pulse during intense demonic slaughter!
   if(opts.gore&&r.carnage>.18){
     const alpha=clamp((r.carnage-.18)*.26,0,.22);
+    let g=carnageCache.get(c);
+    if(!g){
+      g=c.createRadialGradient(W*.5,H*.5,H*.36,W*.5,H*.5,W*.62);
+      g.addColorStop(0,'rgba(180,10,20,0)');
+      g.addColorStop(1,'rgba(205,12,24,1)');
+      carnageCache.set(c,g);
+    }
     c.save();
-    const g=c.createRadialGradient(W*.5,H*.5,H*.36,W*.5,H*.5,W*.62);
-    g.addColorStop(0,'rgba(180,10,20,0)');
-    g.addColorStop(1,`rgba(205,12,24,${alpha.toFixed(3)})`);
+    c.globalAlpha=alpha;
     c.fillStyle=g;
     c.fillRect(0,0,W,H);
     c.restore();

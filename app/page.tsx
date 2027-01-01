@@ -10,7 +10,7 @@ import {Showcase} from './showcase';
 import {ResearchLab} from './research-lab';
 import {nextCost,rankOf,researchNodes,spentIntel,type ResearchId} from '../game/research';
 import {tour} from '../game/expedition';
-import {migrate,bank,career,operations,prepare,type Checkpoint} from '../game/career';
+import {sanitizeProfile,bank,career,operations,prepare,type Checkpoint} from '../game/career';
 import {Armoury,Challenges,LoadoutBar} from './armoury';
 import {artillery} from '../game/supply';
 import {radius,minimum} from '../game/planning';
@@ -139,7 +139,7 @@ export default function Game(){
   useEffect(()=>{
     try{
       const s=JSON.parse(localStorage.getItem(saveKey)||'null');
-      if(s&&Array.isArray(s.stars)&&Array.isArray(s.best))set(migrate({...fresh,...s,options:{...defaults,...s.options}}));
+      if(s&&typeof s==='object'&&Array.isArray(s.stars)&&Array.isArray(s.best))set(sanitizeProfile(s));
     }catch{stored(false)}
     ready(true);
     const sync=()=>fullscreen(!!document.fullscreenElement);

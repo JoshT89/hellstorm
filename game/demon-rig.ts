@@ -5,60 +5,15 @@ type Bounds = [left:number, top:number, right:number, bottom:number];
 type Cut = [part:string, pivotX:number, pivotY:number, bounds:Bounds, path:string];
 
 const patterns: Cut[][] = [
-  [ // Cinderling
-    ["claw",85,153,[56,128,120,215],"M58 171L65 163Q64 125 87 131Q105 136 101 158Q128 173 112 204L93 213L61 210Z"],
-    ["tail",93,179,[0,98,68,206],"M0 85H78L53 169L94 176L100 192L74 204H0Z"],
-    ["fist",216,190,[206,156,300,222],"M208 193L233 181L260 149L300 144V229H210Z"],
-    ["leg",112,209,[81,185,236,292],"M92 197Q125 181 159 191Q204 198 187 239L236 227L249 300H127V239Q94 241 83 219Z"],
-    ["far",100,213,[11,208,117,280],"M0 208L70 206L109 190L140 238L101 300H0Z"],
-  ],
-  [ // Ash hound
-    ["leg",154,153,[105,111,269,282],"M111 149Q109 116 145 113Q175 111 184 144L179 173L193 182L222 199L241 213L275 222L282 300H150L157 224L107 205Z"],
-    ["back",68,137,[0,115,102,265],"M0 162L37 152Q52 110 84 119Q103 127 99 165L81 185L80 208L62 222L70 293H0Z"],
-    ["far",117,187,[66,178,148,245],"M51 216L104 180L157 191L147 260H59Z"],
-    ["tail",43,136,[0,97,49,159],"M0 71L41 98L47 136L32 173H0Z"],
-  ],
-  [ // Ironhide
-    ["fist",52,158,[0,129,146,250],"M0 159Q31 107 96 152Q150 165 143 206L127 230L90 248L56 242L7 200H0Z"],
-    ["claw",231,166,[196,137,300,254],"M198 163Q242 125 270 147L300 155V260H205L212 200Z"],
-    ["leg",145,219,[111,189,198,284],"M115 228Q139 187 171 192L206 203L210 284L101 300Z"],
-    ["far",106,213,[19,222,116,275],"M0 224L92 191L145 224L94 300H0Z"],
-  ],
-  [ // Nightwing
-    ["claw",149,146,[40,121,169,225],"M26 177L69 169L99 131Q156 112 167 138L143 162L124 171L121 208L109 217L87 216L80 231L35 242Z"],
-    ["wing",166,128,[0,13,189,164],"M0 0H219L155 59L144 90L159 111L178 128L148 135L107 131L64 168L0 171Z"],
-    ["farWing",210,97,[152,29,268,102],"M147 73L195 0H300V48L240 79L230 91L192 100L174 87L148 75Z"],
-    ["leg",151,200,[66,182,206,286],"M32 222L127 202Q133 175 163 189L204 211L214 300H36Z"],
-  ],
-  [ // Bile sac
-    ["claw",48,144,[0,100,101,215],"M0 128Q20 90 61 109Q88 121 76 150L99 163L85 189L55 193L50 213H0Z"],
-    ["fist",238,144,[221,108,300,200],"M230 111L300 103V224H237L223 170Z"],
-    ["leg",89,208,[15,179,123,278],"M0 216L63 181Q113 171 121 227L102 278H0Z"],
-    ["far",188,227,[137,204,233,273],"M139 230L242 201L245 300H149Z"],
-  ],
-  [ // Wraith
-    ["claw",135,119,[66,94,162,244],"M68 134L126 99Q154 90 160 119L108 144L113 170L160 196L142 227L100 242L84 216L76 157Z"],
-    ["fist",183,173,[175,153,300,239],"M182 157L201 155L211 169L232 176L300 130V271H176Z"],
-    ["tail",121,196,[0,119,169,279],"M0 130L66 121L101 164L148 190L187 191V300H0Z"],
-  ],
-  [ // Blood priest
-    ["staff",221,148,[192,18,300,245],"M212 0H300V151L260 168L219 243L194 242L211 165L202 151L213 129L223 116L217 90L208 63Z"],
-    ["claw",110,181,[67,146,135,209],"M74 160Q113 136 129 163L133 190L121 207L80 204L69 182Z"],
-    ["leg",155,229,[131,210,234,282],"M133 219Q179 201 198 232L236 247L244 294H158Z"],
-    ["cloak",89,220,[0,161,152,280],"M0 164L51 163L84 215L117 210L145 234L160 300H0Z"],
-  ],
-  [ // Mawling
-    ["leg",128,165,[99,137,165,265],"M101 166Q133 113 157 165L181 300H104Z"],
-    ["claw",239,164,[223,119,300,258],"M225 154L249 121L300 120V272H243L256 183L225 195Z"],
-    ["back",90,152,[32,114,116,250],"M49 148Q82 101 105 123L120 171L99 198L67 252L20 264L26 169Z"],
-    ["far",58,108,[0,64,90,212],"M0 53H68L91 128L49 151L21 224H0Z"],
-  ],
-  [ // Basalt
-    ["fist",53,141,[0,85,153,223],"M0 74L34 90L81 119L114 122L151 169L119 204L92 221L51 208L0 203Z"],
-    ["claw",230,182,[185,146,300,238],"M190 168L207 165L243 164L274 127H300V256L203 230L186 209Z"],
-    ["leg",145,217,[102,191,233,295],"M104 211Q126 185 168 197L191 205L256 300H125L118 246Z"],
-    ["far",100,224,[16,206,119,281],"M0 215L99 195L133 215L102 300H0Z"],
-  ],
+  [], // Cinderling (upgraded full-body grimdark sprite)
+  [], // Ash hound (upgraded full-body grimdark sprite)
+  [], // Ironhide (upgraded full-body grimdark sprite)
+  [], // Nightwing (upgraded full-body grimdark sprite)
+  [], // Bile sac (upgraded full-body grimdark sprite)
+  [], // Wraith (upgraded full-body grimdark sprite)
+  [], // Blood priest (upgraded full-body grimdark sprite)
+  [], // Mawling (upgraded full-body grimdark sprite)
+  [], // Basalt (upgraded full-body grimdark sprite)
   [ // The Warden
     ["fist",56,163,[8,129,156,236],"M0 148Q47 119 90 140L133 159L154 203L121 234L64 222L0 197Z"],
     ["claw",229,194,[193,149,300,249],"M195 175L234 151L300 161V263H224L213 227Z"],
@@ -84,22 +39,29 @@ const patterns: Cut[][] = [
 // supplies the flesh, armour or fabric hidden by the resting pose.
 type Socket = [cx:number, cy:number, rx:number, ry:number];
 const joints: Socket[][] = [
-  [[110,192,59,42],[210,192,28,25]],
-  [[110,142,73,50],[155,145,55,44]],
-  [[122,195,70,42],[56,159,47,47],[223,154,44,38]],
-  [[150,155,46,54]],
-  [[123,206,88,44],[57,142,42,43],[231,141,24,29]],
   [],
-  [[125,211,51,43],[93,165,46,43]],
-  [[110,139,66,55],[240,164,21,23]],
-  [[111,169,73,64],[186,164,48,34]],
+  [],
+  [],
+  [],
+  [],
+  [],
+  [],
+  [],
+  [],
   [[134,191,69,41],[58,160,54,43],[224,176,31,34]],
   [[84,140,53,52],[126,215,75,35],[221,174,25,21]],
   [[101,205,84,61],[228,191,38,42]],
 ];
 
 type Tile = {x:number; y:number; col:number; row:number; px:number; py:number; width:number; height:number};
-type Rig = {atlas:HTMLCanvasElement; parts:Record<string,Tile>};
+export type Rig = {atlas:HTMLCanvasElement; parts:Record<string,Tile>};
+
+export type WalkSpec =
+  | {kind:"biped"; hipY:number; splitX:number; minLegX:number; maxLegX:number; swing:number; lift:number; bob:number; lean:number}
+  | {kind:"crawler"; hipY:number; minX:number; maxX:number; splits:number[]; swing:number; lift:number; bob:number; lean:number}
+  | {kind:"flyer"; leftBox:[number,number,number,number]; leftPivot:[number,number]; rightBox:[number,number,number,number]; rightPivot:[number,number]; flapAmp:number; bob:number}
+  | {kind:"undulate"; startY:number; amp:number; freq:number; drift:number};
+
 const cache = new WeakMap<HTMLImageElement,Rig>();
 const size = 300;
 const gap = 4;
@@ -188,6 +150,123 @@ export function piece(c:CanvasRenderingContext2D,rig:Rig,name:string,flash:numbe
   if(flash>0){
     c.globalAlpha*=flash;
     c.drawImage(rig.atlas,col+pitch,row,width,height,x-px,y-py,width,height);
+  }
+  c.restore();
+}
+
+function blitRect(c:CanvasRenderingContext2D,rig:Rig,sx:number,sy:number,sw:number,sh:number,
+  dx:number,dy:number,flash:number){
+  if(sw<=0||sh<=0)return;
+  const b=rig.parts.body;
+  c.drawImage(rig.atlas,b.col+sx,b.row+sy,sw,sh,dx,dy,sw,sh);
+  if(flash>0){
+    c.save();
+    c.globalAlpha*=flash;
+    c.drawImage(rig.atlas,b.col+pitch+sx,b.row+sy,sw,sh,dx,dy,sw,sh);
+    c.restore();
+  }
+}
+
+function blitPivoted(c:CanvasRenderingContext2D,rig:Rig,sx:number,sy:number,sw:number,sh:number,
+  px:number,py:number,angle:number,scaleY:number,dx:number,dy:number,flash:number){
+  if(sw<=0||sh<=0)return;
+  c.save();
+  c.translate(px+dx,py+dy);
+  if(angle)c.rotate(angle);
+  if(scaleY!==1)c.scale(1,scaleY);
+  blitRect(c,rig,sx,sy,sw,sh,sx-px,sy-py,flash);
+  c.restore();
+}
+
+// Seamless sub-rectangle walking, scuttling, wing-flapping & slithering animation
+// drawn straight from the padded rig atlas with mirrored hit-flash support.
+export function drawWalk(c:CanvasRenderingContext2D,rig:Rig,spec:WalkSpec,
+  phase:number,time:number,flash:number,flap=0,castY=0,castAngle=0){
+  const s=Math.sin(phase), a=Math.cos(phase);
+  if(spec.kind==="biped"){
+    const {hipY,splitX,minLegX,maxLegX,swing,lift,bob,lean}=spec;
+    const legTop=hipY-12, legH=size-legTop;
+    const backLift=-lift*Math.max(0,-s);
+    const frontLift=-lift*Math.max(0,s);
+    const backX=-swing*a, frontX=swing*a;
+    // Back leg behind torso
+    blitPivoted(c,rig,minLegX,legTop,splitX+10-minLegX,legH,
+      (minLegX+splitX)*0.5,hipY+4,a*0.16,1,backX,backLift+castY*0.35,flash);
+    // Front leg behind lower hip skirt overlap
+    blitPivoted(c,rig,splitX-10,legTop,maxLegX-(splitX-10),legH,
+      (splitX+maxLegX)*0.5,hipY+4,-a*0.16,1,frontX,frontLift+castY*0.35,flash);
+    // Upper torso & uncut side props (staffs, cleavers, chains)
+    const bodyY=-bob*Math.abs(s)+castY;
+    const bodyAng=lean*s+castAngle;
+    c.save();
+    c.translate(150,hipY+bodyY);
+    if(bodyAng)c.rotate(bodyAng);
+    c.translate(-150,-hipY);
+    blitRect(c,rig,0,0,size,hipY+14,0,0,flash);
+    if(minLegX>0)blitRect(c,rig,0,hipY+10,minLegX+8,size-(hipY+10),0,hipY+10,flash);
+    if(maxLegX<size)blitRect(c,rig,maxLegX-8,hipY+10,size-(maxLegX-8),size-(hipY+10),maxLegX-8,hipY+10,flash);
+    c.restore();
+    return;
+  }
+  if(spec.kind==="crawler"){
+    const {hipY,minX,maxX,splits,swing,lift,bob,lean}=spec;
+    const legTop=hipY-12, legH=size-legTop;
+    const edges=[minX,...splits,maxX];
+    const zones=edges.length-1;
+    for(let i=0;i<zones;i++){
+      const x0=Math.max(0,edges[i]-(i>0?10:0));
+      const x1=Math.min(size,edges[i+1]+(i<zones-1?10:0));
+      const ph=phase+i*(zones===2?Math.PI:2.094);
+      const zs=Math.sin(ph), za=Math.cos(ph);
+      const dy=-lift*Math.max(0,zs);
+      blitPivoted(c,rig,x0,legTop,x1-x0,legH,(x0+x1)*0.5,hipY+2,za*0.13,1,za*swing,dy,flash);
+    }
+    const bodyY=-bob*Math.abs(s)+castY;
+    const bodyAng=lean*s+castAngle;
+    c.save();
+    c.translate(150,hipY+bodyY);
+    if(bodyAng)c.rotate(bodyAng);
+    c.translate(-150,-hipY);
+    blitRect(c,rig,0,0,size,hipY+14,0,0,flash);
+    c.restore();
+    return;
+  }
+  if(spec.kind==="flyer"){
+    const {leftBox:[lx,ly,lr,lb],leftPivot:[lpx,lpy],rightBox:[rx,ry,rr,rb],rightPivot:[rpx,rpy],flapAmp,bob}=spec;
+    const bodyY=-bob*flap+castY;
+    const wingSy=0.78+0.22*flap;
+    // Left and right wings flap independently around shoulder sockets
+    blitPivoted(c,rig,lx,ly,lr-lx,lb-ly,lpx,lpy,flapAmp*flap,wingSy,0,bodyY*0.65,flash);
+    blitPivoted(c,rig,rx,ry,rr-rx,rb-ry,rpx,rpy,-flapAmp*flap,wingSy,0,bodyY*0.65,flash);
+    // Central body/head/legs (mask out the moving wing boxes cleanly)
+    c.save();
+    c.translate(150,150+bodyY);
+    if(castAngle)c.rotate(castAngle);
+    c.translate(-150,-150);
+    c.beginPath();
+    c.moveTo(0,0);c.lineTo(size,0);c.lineTo(size,size);c.lineTo(0,size);c.closePath();
+    // Cutout left wing (clockwise vs counter-clockwise evenodd fill rule)
+    c.moveTo(lx,ly);c.lineTo(lr-6,ly);c.lineTo(lr-6,lb-8);c.lineTo(lx,lb-8);c.closePath();
+    // Cutout right wing
+    c.moveTo(rx+6,ry);c.lineTo(rr,ry);c.lineTo(rr,rb-8);c.lineTo(rx+6,rb-8);c.closePath();
+    c.clip("evenodd");
+    blitRect(c,rig,0,0,size,size,0,0,flash);
+    c.restore();
+    return;
+  }
+  // Undulate: crisp upper anchor/head + 12 overlapping horizontal sine-wave strips
+  const {startY,amp,freq,drift}=spec;
+  const headY=Math.sin(time*freq*0.7)*4+castY;
+  c.save();
+  c.translate(0,headY);
+  blitRect(c,rig,0,0,size,startY+6,0,0,flash);
+  const strips=12, totalH=size-startY, stepH=totalH/strips;
+  for(let i=0;i<strips;i++){
+    const u=(i+0.5)/strips;
+    const sy=Math.floor(startY+i*stepH);
+    const sh=Math.ceil(stepH+3);
+    const dx=-drift*u+Math.sin(time*freq-i*0.58)*amp*u;
+    blitRect(c,rig,0,sy,size,Math.min(sh,size-sy),dx,sy,flash);
   }
   c.restore();
 }

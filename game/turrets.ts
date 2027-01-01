@@ -167,7 +167,73 @@ function mechanisms(c:Brush,t:Tower,pose:Pose,time:number,kick:number){
   }else{
     glow(c,20,116,39,'#29fff5',.2+pulse*.32+kick);
   }
+  // Level 2+ branch hardware accents (Heavy amber / Rapid cyan charge strips)
+  if(t.level>=2){
+    const branchCol=t.level===3?(t.evolution===2?'#6af5ff':'#ffca48'):t.path===1?'#ff9e2b':t.path===2?'#52ebff':color;
+    glow(c,x,y,26+t.level*6,branchCol,.24+.14*pulse);
+    arc(c,x,y,34+t.level*4,branchCol,2.8,time*(t.path===2?-3.4:2.4),1.4);
+  }
+  // Level 3 apex weapon-specific visual evolutions
+  if(t.level===3){
+    if(k===14){
+      // Sunlance: orbiting golden solar prisms + radiant crown ring
+      arc(c,150,118,84,'#ffe46b',3.4,-time*2.2,TAU*.82);
+      for(let i=0;i<3;i++){
+        const a=time*2.4+i*TAU/3;
+        const px=150+Math.cos(a)*84,py=118+Math.sin(a)*58;
+        c.fillStyle='#fff6b8';
+        c.beginPath();c.moveTo(px,py-11);c.lineTo(px+8,py);c.lineTo(px,py+11);c.lineTo(px-8,py);c.closePath();c.fill();
+        glow(c,px,py,22,'#ffdf42',.55);
+      }
+    }else if(k===3||k===17){
+      // Arc coil & Prism Disc: crackling apex lightning/crystal halo
+      const hash=Math.floor(time*16)+t.pad*11;
+      for(let i=0;i<2;i++){
+        const a=time*3.2+i*Math.PI;
+        const ax=150+Math.cos(a)*76,ay=122+Math.sin(a)*46;
+        const bx=150+Math.cos(a+.9)*76,by=122+Math.sin(a+.9)*46;
+        lightning(c,ax,ay,bx,by,hash+i,3.4,k===3?'#e496ff':'#86f6ff');
+      }
+    }else if(k===18){
+      // War Drum: twin counter-rotating golden resonance rings with pulse ticks
+      for(let dir of [-1,1]){
+        arc(c,150,136,78+(dir>0?12:0),'#ffca44',3.2,time*2.4*dir,TAU*.72);
+      }
+    }else if(k===2||k===5||k===8||k===13||k===15||k===16){
+      // Heavy ordnance: glowing thermal vents & overcharged muzzle ring
+      arc(c,x,y,24+pulse*5,t.evolution===2?'#7cf8ff':'#ffae36',3.2,time*3,TAU);
+      glow(c,x,y,42,t.evolution===2?'#4eeeff':'#ff7818',.34+.18*pulse);
+    }
+  }
   if(k!==10&&k!==8)glow(c,x,y,48+kick*39,color,.19+.21*pulse+active*.32);
+}
+
+function drawDrones(c:Brush,x:number,y:number,size:number,level:number,time:number,seed:number){
+  const count=level>=3?3:2;
+  for(let i=0;i<count;i++){
+    const a=time*(i===2?3.1:2.2)+seed*0.7+i*(TAU/count);
+    const rx=size*(i===2?1.28:1.05);
+    const ry=size*(i===2?.58:.48);
+    const dx=x+Math.cos(a)*rx;
+    const dy=y-42+Math.sin(a)*ry+Math.sin(time*6+i*2)*4;
+    const tx=x+Math.cos(a-.22)*rx;
+    const ty=y-42+Math.sin(a-.22)*ry+Math.sin(time*6+i*2)*4;
+    const ace=i===2;
+    const col=ace?'#ffda58':'#ff548c';
+    streak(c,tx,ty,dx,dy,col+'aa',3.2);
+    c.save();
+    c.translate(dx,dy);
+    c.rotate(Math.atan2(dy-ty,dx-tx));
+    glow(c,0,0,14,col,.52);
+    c.fillStyle='#1d1118';
+    c.strokeStyle=col;
+    c.lineWidth=1.8;
+    c.beginPath();
+    c.moveTo(9,0);c.lineTo(-5,-6);c.lineTo(-2,0);c.lineTo(-5,6);c.closePath();
+    c.fill();c.stroke();
+    oval(c,-3,0,2.2,2.2,'#fff3cf');
+    c.restore();
+  }
 }
 export function drawTurret(c:Brush,t:Tower,img:HTMLImageElement,time:number,pose=idle,chosen=false,boost=false,canUpgrade=false,boardScale=1){
   if(!img.naturalWidth)return;
@@ -242,6 +308,9 @@ export function drawTurret(c:Brush,t:Tower,img:HTMLImageElement,time:number,pose
     gleam(c,px,py,22*heatAlpha,k===1||k===5||k===11||k===12?'#c6fbff':'#ffcf70',time*6);
   }
   c.restore();
+
+  // Live patrolling Valkyrie hunter drones orbiting the launch bay!
+  if(k===19)drawDrones(c,x,y,size,level,time,t.pad);
 
   // Boss Seismic EMP disruption cage & reboot progress ring.
   if(t.stun&&t.stun>0){

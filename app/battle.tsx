@@ -1,6 +1,6 @@
 import {useEffect,useReducer,useRef,useState, type MouseEvent} from "react";
 import {Pause, Shield, Skull, X, Crosshair, Zap, FastForward, Target, CircleHelp, Settings as Cog, RotateCcw, Home, ChevronRight, ChevronsUp, Map, Swords, Play, Cpu, AlertTriangle, Link2} from "lucide-react";
-import { guns, foes, isBoss, levels, mods, powers, targets, W,H, type Options } from "../game/data";
+import { guns, foes, isBoss, levels, mods, powers, targets, waveThreats, W,H, type Options } from "../game/data";
 import {Route,Move,Sun,ZoomIn,ZoomOut} from "lucide-react";
 import {LevelMeter,FrontierOrders,SupplyChoice,FieldReport} from "./drops";
 import {Camera} from "../game/camera";
@@ -215,9 +215,10 @@ export function Battle({mission,endless,custom,frontier,purge=false,difficulty,o
       // Fixed simulation ticks keep targeting and fire rates consistent across displays.
       const dt=Math.min(.1,Math.max(0,(now-prev)/1000));
       const paused=panel||(f&&r.tower(focus.pad)&&!r.complete);
-      remaining+=paused?0:dt*(f&&r.phase==='build'?1:speed);
+      remaining=paused?0:Math.min(.25,remaining+dt*(f&&r.phase==='build'?1:speed));
       prev=now;
       audio.combat=!paused&&r.phase==="wave";
+      audio.intensity=!paused&&r.phase==="wave"&&(r.enemies.some(e=>isBoss(e.kind))||r.lives<=r.maxLives*.45||r.streak>=12)?1:0;
       if(!panel){
         art.stage.speed=speed;
         while(remaining>=1/60){
@@ -243,7 +244,7 @@ export function Battle({mission,endless,custom,frontier,purge=false,difficulty,o
         if(f)camera.frame(viewport,r,dt,dx,dy);
         else viewport.style.transform=kick?"translate("+dx+"px,"+dy+"px)":"";
         paint(c,r,art,focus,options);
-        if(now-last>=100){refresh();last=now}
+        if(!paused&&now-last>=100){refresh();last=now}
         if((r.complete&&!finishAt)||(!r.complete&&r.cleared>(previous?.cleared??0))){
           const check:Checkpoint={mission,difficulty,operation:r.loadout?.operation,tour:r.loadout?.tour,endless,
             mode:r.purge?'purge':f?'frontier':r.plan?'custom':'classic',won:r.phase==='victory',stars:r.stars,
@@ -263,10 +264,10 @@ export function Battle({mission,endless,custom,frontier,purge=false,difficulty,o
         }
       }
       if(!finishAt||r.time<finishAt)frame=requestAnimationFrame(tick);
-      else {audio.combat=false;setShowResult(true)}
+      else {audio.combat=false;audio.intensity=0;setShowResult(true)}
     }
     frame=requestAnimationFrame(tick);
-    return ()=>{cancelAnimationFrame(frame);r.listener=undefined;audio.combat=false;document.removeEventListener("visibilitychange",hide)};
+    return ()=>{cancelAnimationFrame(frame);r.listener=undefined;audio.combat=false;audio.intensity=0;document.removeEventListener("visibilitychange",hide)};
   },[control,endless,focus,r,f,camera,mission,difficulty]);
 
   const rear=artillery.includes(focus.gun);
@@ -343,7 +344,11 @@ export function Battle({mission,endless,custom,frontier,purge=false,difficulty,o
       {f?<FrontierOrders r={r} focus={focus} auto={options.auto} showCards={showCards} confirm={place}
           clear={()=>{camera.reset();clear()}} refresh={refresh} forecast={()=>overlay('forecast')} start={start} power={power}/>:p?.editing?<RoadOrders plan={p} refresh={refresh}/>:<div className="orders">
         <button className="forecast" onClick={()=>overlay("forecast")} title="Preview enemies">
-          <div><small>{build?'Incoming':'In combat'}</small><strong>Wave {r.number}<em>/{endless?'∞':r.map.waves.length}</em></strong></div>
+          <div>
+            <small>{build?'Incoming':'In combat'}</small>
+            <strong>Wave {r.number}<em>/{endless?'∞':r.map.waves.length}</em></strong>
+            <span className="threat-badges">{waveThreats(r.groups).map(b=><i key={b.label} className={'tb tb-'+b.tone}>{b.label}</i>)}</span>
+          </div>
           <div className="icons">{r.groups.slice(0,4).map(([type],i)=><Sprite kind="h" key={i} i={type}/>)}</div><CircleHelp/>
         </button>
         {p&&build?<button className="edit-route" onClick={()=>{clear();p.edit();refresh()}}><Route/><span>Edit route<small>{p.road.length} / {p.budget} tiles</small></span></button>:<div className="powers">{powers.map((p,i)=>

@@ -1,5 +1,5 @@
-import {guns,missions,type Group,type Profile} from './data';
-import {awardIntel} from './research';
+import {defaults,fresh,guns,missions,type Group,type Options,type Profile} from './data';
+import {awardIntel,researchNodes,type ResearchLevels} from './research';
 import {rank,ranks} from './expedition';
 
 export const starter=[1,2,3,0,4,5];
@@ -61,6 +61,75 @@ export const operations:Operation[]=[
 
 function padArray(arr:number[]|undefined,len:number){
   return Array.from({length:len},(_,i)=>arr?.[i]??0);
+}
+function isPlainObject(v:unknown):v is Record<string,unknown>{
+  return typeof v==='object'&&v!==null&&!Array.isArray(v);
+}
+function clampInt(v:unknown,min:number,max:number,fallback=0){
+  return typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,Math.floor(v))):fallback;
+}
+function cleanNumArray(v:unknown,len:number,max:number){
+  const src=Array.isArray(v)?v:[];
+  return Array.from({length:len},(_,i)=>clampInt(src[i],0,max,0));
+}
+function cleanGunList(v:unknown){
+  if(!Array.isArray(v))return [];
+  const seen=new Set<number>();
+  for(const item of v){
+    if(typeof item==='number'&&Number.isInteger(item)&&item>=0&&item<guns.length)seen.add(item);
+  }
+  return Array.from(seen);
+}
+export function sanitizeProfile(raw:unknown):Profile{
+  if(!isPlainObject(raw))return migrate({...fresh,options:{...defaults}});
+  const n=missions.length;
+  const rawOpts=isPlainObject(raw.options)?raw.options:{};
+  const options:Options={...defaults};
+  for(const key of Object.keys(defaults) as (keyof Options)[]){
+    if(Object.prototype.hasOwnProperty.call(rawOpts,key)&&typeof rawOpts[key]==='boolean'){
+      options[key]=rawOpts[key];
+    }
+  }
+  const research:ResearchLevels={};
+  if(isPlainObject(raw.research)){
+    for(const node of researchNodes){
+      if(Object.prototype.hasOwnProperty.call(raw.research,node.id)){
+        const r=clampInt(raw.research[node.id],0,node.maxRank,0);
+        if(r>0)research[node.id]=r;
+      }
+    }
+  }
+  let sanitizedCareer:Career|undefined;
+  if(isPlainObject(raw.career)){
+    const rc=raw.career;
+    sanitizedCareer={
+      deck:cleanGunList(rc.deck).slice(0,6),
+      mastery:cleanNumArray(rc.mastery,guns.length,1e6),
+      medals:cleanNumArray(rc.medals,operations.length,1e6),
+      waves:clampInt(rc.waves,0,1e7,0),
+      salvage:clampInt(rc.salvage,0,1e7,0),
+      tour:cleanNumArray(rc.tour,n,3),
+      licences:cleanGunList(rc.licences)
+    };
+  }
+  const clean:Profile={
+    stars:cleanNumArray(raw.stars,n,3),
+    best:cleanNumArray(raw.best,n,1e7),
+    routeBest:cleanNumArray(raw.routeBest,n,1e7),
+    frontierBest:cleanNumArray(raw.frontierBest,n,1e7),
+    purgeBest:cleanNumArray(raw.purgeBest,n,1e7),
+    frontier:typeof raw.frontier==='boolean'?raw.frontier:fresh.frontier,
+    custom:typeof raw.custom==='boolean'?raw.custom:fresh.custom,
+    purge:typeof raw.purge==='boolean'?raw.purge:fresh.purge,
+    options,
+    difficulty:clampInt(raw.difficulty,0,2,fresh.difficulty),
+    intel:clampInt(raw.intel,0,1e7,0),
+    research,
+    useResearch:typeof raw.useResearch==='boolean'?raw.useResearch:fresh.useResearch,
+    totalKills:clampInt(raw.totalKills,0,1e8,0),
+    career:sanitizedCareer
+  };
+  return migrate(clean);
 }
 export function migrate(s:Profile):Profile{
   const n=missions.length;

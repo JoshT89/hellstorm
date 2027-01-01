@@ -1,11 +1,31 @@
 import {foes, isAir, isBoss} from "./data";
-import {getRig, piece} from "./demon-rig";
+import {drawWalk, getRig, piece, type WalkSpec} from "./demon-rig";
 import type {Unit} from "./sim";
+
+const walkSpecs: Partial<Record<number, WalkSpec>> = {
+  0: {kind:"biped", hipY:190, splitX:145, minLegX:52, maxLegX:226, swing:14, lift:13, bob:6, lean:.05},
+  1: {kind:"crawler", hipY:158, minX:16, maxX:280, splits:[132], swing:16, lift:15, bob:7, lean:.06},
+  2: {kind:"biped", hipY:188, splitX:145, minLegX:60, maxLegX:230, swing:12, lift:11, bob:5, lean:.04},
+  3: {kind:"flyer", leftBox:[0,0,134,132], leftPivot:[126,112], rightBox:[198,0,300,104], rightPivot:[196,98], flapAmp:.3, bob:7},
+  4: {kind:"biped", hipY:196, splitX:140, minLegX:62, maxLegX:222, swing:10, lift:9, bob:5, lean:.04},
+  5: {kind:"undulate", startY:138, amp:13, freq:6.5, drift:9},
+  6: {kind:"biped", hipY:202, splitX:120, minLegX:34, maxLegX:206, swing:9, lift:8, bob:4, lean:.03},
+  7: {kind:"crawler", hipY:184, minX:12, maxX:288, splits:[112,188], swing:12, lift:14, bob:6, lean:.05},
+  8: {kind:"biped", hipY:194, splitX:142, minLegX:54, maxLegX:232, swing:11, lift:11, bob:6, lean:.03},
+  12: {kind:"crawler", hipY:188, minX:8, maxX:286, splits:[108,198], swing:10, lift:12, bob:5, lean:.04},
+  13: {kind:"flyer", leftBox:[0,0,164,132], leftPivot:[148,124], rightBox:[190,0,300,118], rightPivot:[190,114], flapAmp:.32, bob:8},
+  14: {kind:"biped", hipY:198, splitX:145, minLegX:64, maxLegX:214, swing:11, lift:11, bob:6, lean:.03},
+  15: {kind:"undulate", startY:112, amp:14, freq:7.2, drift:8},
+  16: {kind:"biped", hipY:204, splitX:145, minLegX:108, maxLegX:222, swing:10, lift:10, bob:5, lean:.03},
+  17: {kind:"biped", hipY:206, splitX:145, minLegX:62, maxLegX:218, swing:12, lift:11, bob:6, lean:.03},
+  18: {kind:"crawler", hipY:204, minX:18, maxX:274, splits:[112,184], swing:11, lift:13, bob:5, lean:.04},
+  19: {kind:"flyer", leftBox:[0,0,122,208], leftPivot:[120,128], rightBox:[188,0,300,208], rightPivot:[188,128], flapAmp:.24, bob:6}
+};
 
 type C = CanvasRenderingContext2D;
 const TAU = Math.PI*2;
 const {sin, cos, max, min, abs, pow} = Math;
-const foot = [285,265,277,285,270,261,271,251,284,289,294,288,282,272,286,262,286,290,290,288];
+const foot = [288,249,288,284,288,274,288,268,288,289,294,288,282,272,286,262,286,290,290,288];
 const stride = [81,134,78,84,61,140,98,53,87,94,110,105,68,90,82,126,84,96,92,108];
 const hues = [
   "#ff5f13","#ff650d","#ffa52d","#f450ff","#c9fa04","#37efff",
@@ -13,8 +33,8 @@ const hues = [
   "#ff3442","#c968ff","#ff6a14","#d44cff","#88ff2a","#e61a38","#86f222","#ffba30"
 ];
 const eyes = [
-  [208,114],[248,124],[198,77],[243,142],[202,73],[227,84],
-  [169,103],[182,64],[215,94],[230,106],[209,98],[223,86],
+  [220,74],[234,114],[204,68],[208,126],[196,62],[213,88],
+  [176,86],[192,108],[198,68],[230,106],[209,98],[223,86],
   [202,162],[192,128],[208,108],[220,102],[198,96],[172,78],[198,120],[162,84]
 ];
 
@@ -25,13 +45,33 @@ function oval(c:C,x:number,y:number,r:number,ry:number,color:string,angle=0){
   c.fill();
 }
 
+const glowCache = new Map<string, HTMLCanvasElement>();
 function glow(c:C,x:number,y:number,r:number,color:string){
-  const g=c.createRadialGradient(x,y,0,x,y,r);
-  g.addColorStop(0,color+"bf");
-  g.addColorStop(.4,color+"68");
-  g.addColorStop(1,color+"00");
-  c.fillStyle=g;
-  c.fillRect(x-r,y-r,r*2,r*2);
+  if(r<=0)return;
+  if(typeof document==="undefined"){
+    const g=c.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,color+"bf");
+    g.addColorStop(.4,color+"68");
+    g.addColorStop(1,color+"00");
+    c.fillStyle=g;
+    c.fillRect(x-r,y-r,r*2,r*2);
+    return;
+  }
+  let img=glowCache.get(color);
+  if(!img){
+    img=document.createElement("canvas");
+    img.width=img.height=128;
+    const b=img.getContext("2d")!;
+    img.addEventListener?.("contextrestored",()=>glowCache.delete(color));
+    const g=b.createRadialGradient(64,64,0,64,64,64);
+    g.addColorStop(0,color+"bf");
+    g.addColorStop(.4,color+"68");
+    g.addColorStop(1,color+"00");
+    b.fillStyle=g;
+    b.fillRect(0,0,128,128);
+    glowCache.set(color,img);
+  }
+  c.drawImage(img,x-r,y-r,r*2,r*2);
 }
 
 function line(c:C,x:number,y:number,dx:number,dy:number,color:string,width:number){
@@ -117,12 +157,28 @@ function stomp(c:C,a:number,side:number,color:string){
   c.restore();
 }
 
+function footstep(c:C,a:number,side:number,color:string,dust="#5a3428"){
+  const q=(a/Math.PI+.5)%1;
+  if(q>.48)return;
+  const x=150+side*46-52*q;
+  c.save();
+  c.globalAlpha=(1-q/.48)*.62;
+  for(let i=0;i<3;i++){
+    const dx=x+(i-1)*18-q*22*(i-0.5);
+    const dy=2-q*(24+i*9)+q*q*14;
+    const r=9+q*(14+i*4);
+    oval(c,dx,dy,r,r*.58,i===1?color+"88":dust);
+  }
+  c.restore();
+}
+
 function ground(c:C,e:Unit,phase:number,t:number,lift:number){
   const k=e.kind;
   c.save();
   oval(c,155,7,Math.max(76,128-lift*.4),34,"#240a1170",.06);
   oval(c,153,3,Math.max(58,98-lift*.38),22,"#18060dc4",.06);
   if(k===2||k===8||k===9||k===11||k===14||k===17)stomp(c,phase,cos(phase)>0?1:-1,k===2?"#ffbc74":hues[k]);
+  else if(!isAir(k)&&k!==5&&k!==15)footstep(c,phase,cos(phase)>0?1:-1,hues[k],k===4||k===12?"#4b6214":"#5b3528");
   if(k===6||k===16)rune(c,150,2,86,t*1.8,k===16?"#88ff2a":"#df2e3c");
   if(isBoss(k)&&k!==9)rune(c,150,0,141,t*(k===10||k===19?1.2:-1.35),k===18&&e.molted?"#46f2ff":hues[k]);
   if(k===4||k===12||e.acid>0){
@@ -263,114 +319,66 @@ function render(c:C,e:Unit,img:HTMLImageElement,time:number,gore:boolean,portrai
   }
   if(k===7&&frenzy)glow(c,150,132,191,"#ff091f");
 
+  const walk=(castY=0,castAngle=0)=>drawWalk(c,rig,walkSpecs[k]!,p,t,flash,flap,castY,castAngle);
+
   // Each rig has its own centre of mass, gait, articulation and attack timing.
   switch(k){
-    case 0: // Bounds from toe to toe. Arms pump against the hips.
-      part("joints");
-      part("tail",-.28*s);
-      part("far",-.57+.61*a,-3+8*a,-10-30*right);
-      part("fist",-.18*a,2*a,-10*s);
-      part("body");
-      part("leg",.46-.53*a,5*a,-7-27*left);
-      part("claw",.36*a,-8*a,10*s);
+    case 0: // Cinderling: articulated snappy bounding sprint.
+      walk();
       break;
-    case 1: // Gallop. Rear feet fold in, then the forelegs reach.
+    case 1: // Ash Hound: blazing fiery gallop with speed streaks.
       motes(c,t*2.7,"#ff9829",5,.86);
-      heat(c,121,104,48,117,t*4,"#ff9400",-109);
-      part("joints");
-      part("tail",.33*s);
-      part("far",.6*s,34*a,12*s);
-      part("leg",.85-.35*a,27,-24,.86,.89);
-      part("body");
-      part("back",-.41+.56*a,11*a,-21*left);
-      part("leg",.34-.45*a,-6,-38*right);
+      heat(c,118,126,46,98,t*4,"#ff9400",-96);
+      walk();
       for(let i=0;i<3;i++){
         const v=(t*2+i*.37)%1;
-        line(c,94-120*v,87+i*20,38-10*v,-7,"#ff8127",6);
+        line(c,94-120*v,95+i*20,38-10*v,-7,"#ff8127",6);
       }
       break;
-    case 2: // Shoulder-led heavy march with counter-swinging fists.
-      part("joints");
-      part("far",-.53+.54*a,6*a,-11-20*right);
-      part("claw",.14*a,9*a,13*s);
-      part("body");
-      part("leg",.14-.53*a,9*a,-16*left);
-      part("fist",.27*a,-8*a,-20*s);
+    case 2: // Ironhide: heavy armoured juggernaut march.
+      walk();
       break;
-    case 3: // Wing stroke and recovery have separate articulation.
-      part("joints");
-      part("farWing",-.27*flap,0,1,1,.78+.22*flap);
-      part("wing",.42*flap,0,0,1,.82+.16*flap);
-      part("leg",.18*wave-.26);
-      part("body");
-      part("claw",-.24*wave,0,6*flap);
+    case 3: // Nightwing: flapping abyssal wing-beat.
+      walk();
       motes(c,t,color,4,.95);
       break;
-    case 4: // Weighty waddle with trailing, bursting pustules.
-      part("joints");
-      part("far",.38*a,-15*a,-14*right);
-      part("fist",.25*a,6*a,6*s);
-      part("leg",-.30+.4*a,12*a,-19*left);
-      part("body");
-      part("claw",-.24*a,0,13*s);
+    case 4: // Bile Sac: weighty plague waddle with rising toxic pustules.
+      walk();
       for(let i=0;i<4;i++){
         const q=(t*1.2+i*.35)%1;
-        const x=84+32*sin(i*7+q),y=86-84*q,r=15*(1-q);
+        const x=112+36*sin(i*7+q),y=110-76*q,r=14*(1-q);
         oval(c,x,y,r,r,"#57760e");
         oval(c,x,y-2,r*.86,r*.78,"#dfff21");
         oval(c,x-4,y-4,r*.36,r*.26,"#fcffe9");
       }
-      line(c,199,153,1,30+13*wave,"#70ff44",7);
+      line(c,194,112,1,26+10*wave,"#70ff44",6);
       break;
-    case 5: // The spectral ribcage drifts ahead of trailing ectoplasm.
+    case 5: // Wraith: trailing spectral afterimages & billowing shroud.
       c.save();
       for(let i=0;i<3;i++){
-        c.globalAlpha=.11+i*.085;
-        part("body",0,-108+28*i,24*sin(t*7-.75*i));
-        part("tail",sin(t*8+i)*.31,-85+18*i,7*i);
+        c.globalAlpha=.12+i*.08;
+        part("body",.04*sin(t*7-.7*i),-96+24*i,20*sin(t*7-.75*i));
       }
       c.restore();
-      part("tail",.21*wave);
-      part("fist",-.29*wave,4,-4*wave);
-      part("body");
-      part("claw",.41*wave-.26,0,-14*s);
+      walk();
       motes(c,t*1.2,color,5);
       break;
-    case 6: { // The staff is raised before the priest emits a healing pulse.
-      const angle=.12*a-.28*cast;
-      part("joints");
-      part("cloak",.23*wave);
-      part("leg",.17*a);
-      part("body");
-      part("claw",.17*wave-.3*cast,13*cast,-8*wave);
-      part("staff",angle,0,-31*cast);
-      c.save(); c.translate(221,148-31*cast);c.rotate(angle);
-      spark(c,34,-78,9+cast*14,cast>.6?"#91fa52":"#ff3014");
-      c.restore();
+    case 6: // Blood Priest: marching sway & ruby staff healing pulse.
+      walk(-10*cast,-.06*cast);
+      spark(c,256,48-10*cast+3*wave,8+cast*13,cast>.6?"#91fa52":"#ff3014");
       if(cast>.05)motes(c,t*1.6,"#c7ff37",5);
       break;
-    }
-    case 7: // Rapid alternating, pointed leg strikes.
-      part("joints");
-      part("far",-.14+.22*a,8*a,-18*right);
-      part("back",-.17-.36*a,14*a,-27*left);
-      part("claw",.28*a,9*s,-28*right);
-      part("body");
-      part("leg",-.45*a,12*a,-31*left);
+    case 7: // Mawling: frantic alternating spider-maw scuttle & frenzy eyes.
+      walk();
       if(frenzy){
-        spark(c,237,95,9,"#ff3200");
-        spark(c,170,92,10,"#ff3200");
+        spark(c,214,104,7,"#ff3200");
+        spark(c,178,108,8,"#ff3200");
       }
       break;
-    case 8: // Slow slabs of basalt shed cinders when they land.
+    case 8: // Basalt: monolithic volcanic march with molten chest glow.
       motes(c,t*1.5,color,8);
-      part("joints");
-      part("far",-.44+.48*a,11*a,-9-22*right);
-      part("claw",-.15*a,10*a,-15*s);
-      part("body");
-      part("leg",.21-.39*a,0,-20*left);
-      part("fist",.21*a,3*s,11*s);
-      glow(c,92,93,44+11*wave,color);
+      walk();
+      glow(c,155,138,48+12*wave,color);
       break;
     case 9: // The Warden's vents ignite as it drops into a charge.
       for(let i=0;i<2;i++){
@@ -410,22 +418,22 @@ function render(c:C,e:Unit,img:HTMLImageElement,time:number,gore:boolean,portrai
       motes(c,t*(frenzy?2.5:1.7),color,frenzy?15:8);
       if(cast>.05||frenzy)glow(c,221,73,65+25*cast,color);
       break;
-    case 12: // Broodmother: pulsing crimson egg sacs & scuttling bob.
+    case 12: // Broodmother: pulsing crimson egg sacs & scuttling multi-leg walk.
       glow(c,128,125,84+16*wave,"#ff2a3c");
-      part("body",0,0,4*abs(s),1+.04*wave,1-.04*wave);
+      walk();
       motes(c,t*1.1,"#ff4c58",4,.7);
       break;
-    case 13: // Dread Shrieker: swooping skeletal bat-horror with ectoplasmic mist.
+    case 13: // Dread Shrieker: flapping skeletal bat-horror with ectoplasmic mist.
       motes(c,t*1.4,"#cf6aff",6,.95);
-      part("body",-.06*flap,0,6*wave,1+.05*flap,1-.06*flap);
+      walk();
       break;
-    case 14: // Brimstone Hulk: incandescent volcanic glow & surging embers.
+    case 14: // Brimstone Hulk: incandescent volcanic glow & heavy stride.
       if((e.surge??0)>0)glow(c,150,145,165+24*wave,"#ff7812");
       motes(c,t*2.2,"#ff9a22",9,.9);
-      part("body",0,0,-8*abs(s),1+.03*s,1-.03*s);
+      walk();
       break;
-    case 15: // Void Leech: hovering parasite wrapped in crackling violet Null Shield!
-      part("body",.06*wave,0,6*sin(t*6));
+    case 15: // Void Leech: slithering serpentine parasite wrapped in violet Null Shield!
+      walk();
       if((e.shield??0)>0){
         glow(c,150,150,155,"#c84cff");
         circle(c,150,150,136+6*wave,132-6*wave,"#e888ff",5);
@@ -435,22 +443,22 @@ function render(c:C,e:Unit,img:HTMLImageElement,time:number,gore:boolean,portrai
       break;
     case 16: // Plague Butcher: toxic green mist & heavy bloodied stride.
       motes(c,t*1.2,"#9cff2e",6,.78);
-      part("body",0,0,-5*abs(s),1+.02*a,1-.02*a);
+      walk();
       if((e.antiHeal??0)>0)circle(c,150,150,112,112,"#fff066",5);
       break;
     case 17: // Goremaw the Flayer (BOSS): roaring crimson maw aura & heavy stride.
       glow(c,150,158,150+24*wave,"#e61a38");
-      part("body",0,0,-6*abs(s),1+.03*wave,1-.03*wave);
+      walk();
       motes(c,t*(frenzy?2.4:1.6),"#ff3044",frenzy?14:8);
       break;
-    case 18: // Vexis the Fleshweaver (BOSS): shifting toxic-green -> icy-cyan adaptive aura!
+    case 18: // Vexis the Fleshweaver (BOSS): shifting carapace & scuttling spider legs!
       glow(c,150,145,155+22*wave,e.molted?"#46f2ff":"#8ef224");
-      part("body",0,0,-5*abs(s),1+.025*sin(t*5),1-.025*sin(t*5));
+      walk();
       motes(c,t*1.7,e.molted?"#7efaff":"#a6ff36",10);
       break;
-    case 19: // Azrael the Sun-Eater (BOSS): blazing eclipse halo & spinning Dark Solar Aegis!
+    case 19: // Azrael the Sun-Eater (BOSS): flapping six-winged eclipse archfiend & Aegis!
       glow(c,150,120,175+25*wave,"#ffb830");
-      part("body",-.03*flap,0,8*wave,1+.03*flap,1-.03*flap);
+      walk();
       if((e.aegis??0)>0){
         c.save();c.translate(150,150);c.rotate(t*2.8);
         circle(c,0,0,152,152,"#180804",12);
@@ -463,7 +471,7 @@ function render(c:C,e:Unit,img:HTMLImageElement,time:number,gore:boolean,portrai
   }
 
   const [ex,ey]=eyes[k];
-  spark(c,ex,ey,(isBoss(k)?6:8)+1.3*sin(10*t),color);
+  spark(c,ex,ey,(isBoss(k)?5:6)+1.1*sin(10*t),color);
   status(c,e,t,gore);
   c.restore();
 

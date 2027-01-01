@@ -65,6 +65,7 @@ export class ClassicalOrchestra {
   private timer?: number;
   private active = false;
   private fighting = false;
+  private intense = false;
   private nextTime = 0;
   private step = 0;
   private noiseBuf: AudioBuffer;
@@ -118,11 +119,12 @@ export class ClassicalOrchestra {
     return buf;
   }
 
-  setState(audible: boolean, combat: boolean) {
+  setState(audible: boolean, combat: boolean, intense = false) {
     const now = this.ctx.currentTime;
     const modeChanged = this.fighting !== combat;
     this.fighting = combat;
-    this.bus.gain.setTargetAtTime(audible ? 0.34 : 0, now, 0.06);
+    this.intense = intense;
+    this.bus.gain.setTargetAtTime(audible ? (intense && combat ? 0.42 : 0.34) : 0, now, 0.06);
 
     if (audible && !this.active) {
       this.active = true;
@@ -356,8 +358,9 @@ export class ClassicalOrchestra {
   }
 
   private scheduleBaroque(at: number) {
-    // 148 BPM 4/4 Baroque Concerto Allegro, stepped in eighth-notes (8 per bar, 128 total)
-    const eighth = 60 / 148 / 2;
+    // 148 BPM (escalates to 166 BPM during bosses/low hull/streaks!) 4/4 Baroque Concerto Allegro
+    const bpm = this.intense ? 166 : 148;
+    const eighth = 60 / bpm / 2;
     const idx = this.step % 128;
     const bar = Math.floor(idx / 8);
     const sub = idx % 8;
@@ -369,17 +372,22 @@ export class ClassicalOrchestra {
 
     // Urgent bowed cello / contrabass motor rhythm
     if (sub % 2 === 0) {
-      this.pizzicato(at, bass, 0.26, 0.05);
+      this.pizzicato(at, bass, this.intense ? 0.3 : 0.26, 0.05);
       this.violin(at, bass + 12, eighth * 1.7, 0.095, 0.25, true);
     }
 
     // Frantic solo violin storm line
-    this.violin(at, melody[sub], eighth * 0.96, 0.145, -0.28, true);
+    this.violin(at, melody[sub], eighth * 0.96, this.intense ? 0.165 : 0.145, -0.28, true);
 
     // Dramatic timpani & French horn brass swells on downbeats & turnarounds
     if (sub === 0) {
-      this.timpani(at, bass, 0.36);
-      this.horn(at, bass + 24, eighth * 5.5, 0.105, 0.36);
+      this.timpani(at, bass, this.intense ? 0.44 : 0.36);
+      this.horn(at, bass + 24, eighth * 5.5, this.intense ? 0.13 : 0.105, 0.36);
+      if (this.intense && bar % 2 === 0) {
+        this.horn(at, bass + 12, eighth * 5.5, 0.115, -0.36);
+      }
+    } else if (this.intense && (sub === 2 || sub === 6)) {
+      this.timpani(at, bass + (sub === 6 ? 7 : 0), 0.24);
     } else if (sub === 4 && bar % 2 === 1) {
       this.timpani(at, bass + 7, 0.25);
     } else if (sub === 6 && bar % 4 === 3) {

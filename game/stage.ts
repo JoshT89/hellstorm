@@ -2,7 +2,7 @@ import {drawResidue,drawShot,duration,launch,track,type Shot} from './attacks';
 import {audio} from './audio';
 import {foes,isAir,isBoss,W,H} from './data';
 import {Gore} from './gore';
-import {arc,clamp,ease,TAU,type Brush} from './ink';
+import {arc,clamp,ease,glow,oval,streak,TAU,type Brush} from './ink';
 import {ScorchLayer} from './scorch';
 import type {CombatListener,Run,Tower,Unit} from './sim';
 import {flight} from './travel';
@@ -11,6 +11,7 @@ import type {Pose} from './turrets';
 type Impact={unit:Unit;at:number;weapon:number;dir:number;power:number;bounty:number;lethal:boolean;damage:number};
 type Callout={x:number;y:number;text:string;color:string;stroke:string;at:number;dur:number;scale:number};
 type Shockwave={x:number;y:number;r:number;color:string;at:number;dur:number};
+type ReactionBurst={x:number;y:number;kind:string;at:number;dur:number;seed:number};
 const pan=(x:number)=>clamp((x-W*.5)/(W*.62),-1,1);
 
 // One stage per battlefield. Travelling shots can finish even when their
@@ -24,6 +25,7 @@ export class Stage implements CombatListener {
   private seenEffects=new Set<number>();
   private callouts:Callout[]=[];
   private shockwaves:Shockwave[]=[];
+  private bursts:ReactionBurst[]=[];
   private lastWave=0;
   private seed=0;
   private prevClock=0;
@@ -77,12 +79,35 @@ export class Stage implements CombatListener {
     if(this.audible)audio.demon(e.kind,action,pan(e.x));
   }
 
-  react(e:Unit,text:string,color:string,stroke:string,at:number){
+  react(e:Unit,text:string,color:string,stroke:string,at:number,vfx?:string){
     if(this.showcase)return;
     const last=this.lastReact.get(e)??-10;
     if(at-last<.9)return;
     this.lastReact.set(e,at);
     this.pushCallout(e.x,e.y-foes[e.kind].size*.78,text,color,stroke,at,.86,1.06);
+    if(vfx){
+      if(this.bursts.length>=16)this.bursts.shift();
+      const dur=vfx==='aegis'?.85:vfx==='thermal'?.72:.62;
+      this.bursts.push({x:e.x,y:e.y-foes[e.kind].size*.36,kind:vfx,at,dur,seed:++this.seed});
+      if(vfx==='aegis')this.impactFlash=Math.max(this.impactFlash,.65);
+    }
+  }
+
+  lights(clock:number):Array<{x:number;y:number;r:number;color:string;alpha:number}>{
+    const out:Array<{x:number;y:number;r:number;color:string;alpha:number}>=[];
+    const palette:Record<number,string>={2:'#ff8424',3:'#cf66ff',4:'#ff5412',7:'#ff3838',11:'#4ef8e6',14:'#ffe258',16:'#ff5816',17:'#66deff'};
+    for(const s of this.shots){
+      const col=palette[s.k];
+      if(!col)continue;
+      const age=clock-s.at;
+      const fade=clamp(1-age/duration[s.k]);
+      const p=s.paths[0];
+      if(p&&fade>.08){
+        out.push({x:p.end.x,y:p.floor,r:s.k===14||s.k===16||s.k===2?175:118,color:col,alpha:.22*fade});
+      }
+      if(out.length>=12)break;
+    }
+    return out;
   }
 
   wound(e:Unit,source:Tower|undefined,power:number,bounty:number,at:number,burn:boolean){
@@ -206,6 +231,7 @@ export class Stage implements CombatListener {
     }
     this.callouts=this.callouts.filter(c=>clock-c.at<c.dur);
     this.shockwaves=this.shockwaves.filter(s=>clock-s.at<s.dur);
+    this.bursts=this.bursts.filter(b=>clock-b.at<b.dur);
   }
 
   ground(c:Brush,clock:number,gore:boolean){
@@ -239,6 +265,73 @@ export class Stage implements CombatListener {
       c.globalAlpha=1-u;
       arc(c,s.x,s.y,rad,s.color,9*(1-u),0,TAU,.62);
       arc(c,s.x,s.y,rad*.86,'#fff5c8',3*(1-u),0,TAU,.62);
+      c.restore();
+    }
+    for(const b of this.bursts){
+      const u=clamp((clock-b.at)/b.dur);
+      const inv=1-u;
+      c.save();
+      c.globalAlpha=inv;
+      if(b.kind==='thermal'){
+        // Frosty cyan shockwave + rising steam puffs + flying ice shards
+        glow(c,b.x,b.y,110*ease(u+.2),'#88f6ff',.52*inv);
+        arc(c,b.x,b.y,94*ease(u),'#aaf9ff',6*inv,0,TAU,.64);
+        for(let i=0;i<8;i++){
+          const a=b.seed*.7+i*TAU/8, d=24+u*82;
+          const px=b.x+Math.cos(a)*d, py=b.y+Math.sin(a)*d*.66;
+          streak(c,px,py,px+Math.cos(a)*16*inv,py+Math.sin(a)*11*inv,'#e8ffff',4.5*inv);
+          oval(c,b.x+Math.cos(a+.4)*d*.5,b.y-u*48-i*4,11*(1-u*.4),9*(1-u*.4),'#d9f8ff66');
+        }
+      }else if(b.kind==='shield'){
+        // Shattering violet hexagonal ring + outward purple crystal fragments
+        const r=38+u*72;
+        c.strokeStyle='#df78ff';c.lineWidth=4.5*inv;
+        c.beginPath();
+        for(let i=0;i<=6;i++){
+          const a=i*TAU/6+u*.45;
+          const hx=b.x+Math.cos(a)*r, hy=b.y+Math.sin(a)*r;
+          if(!i)c.moveTo(hx,hy);else c.lineTo(hx,hy);
+        }
+        c.stroke();
+        for(let i=0;i<10;i++){
+          const a=b.seed+i*TAU/10, d=20+u*90;
+          const px=b.x+Math.cos(a)*d, py=b.y+Math.sin(a)*d;
+          c.fillStyle=i%2?'#f4baff':'#9d46ff';
+          c.beginPath();c.moveTo(px,py-7*inv);c.lineTo(px+5*inv,py);c.lineTo(px,py+7*inv);c.lineTo(px-5*inv,py);c.closePath();c.fill();
+        }
+      }else if(b.kind==='cauterize'){
+        // Searing amber-orange flame ring + rising sparks
+        glow(c,b.x,b.y,86*ease(u+.25),'#ff6a18',.5*inv);
+        arc(c,b.x,b.y,78*ease(u),'#ffb842',5.5*inv,0,TAU,.62);
+        for(let i=0;i<8;i++){
+          const a=b.seed*.4+i*TAU/8, px=b.x+Math.cos(a)*(18+u*56), py=b.y-u*68+Math.sin(a)*16;
+          streak(c,px,py,px,py+14*inv,'#ffe478',3.8*inv);
+        }
+      }else if(b.kind==='purify'){
+        // Radiant lime-gold cleansing pillar streaks + ring
+        glow(c,b.x,b.y-20,76,'#d8ff58',.42*inv);
+        arc(c,b.x,b.y+12,68*ease(u),'#d4ff66',5*inv,0,TAU,.56);
+        for(let i=-2;i<=2;i++){
+          const px=b.x+i*14, top=b.y-92-u*42;
+          streak(c,px,b.y+16,px,top,'#eeff9e',4.2*inv);
+        }
+      }else if(b.kind==='aegis'){
+        // Massive double golden-crimson eclipse shockwave!
+        glow(c,b.x,b.y,170*ease(u+.2),'#ffd458',.62*inv);
+        arc(c,b.x,b.y,165*ease(u),'#ffe87c',10*inv,0,TAU,.64);
+        arc(c,b.x,b.y,126*ease(u),'#ff4d24',6*inv,0,TAU,.64);
+        for(let i=0;i<12;i++){
+          const a=b.seed*.3+i*TAU/12, d=34+u*138;
+          streak(c,b.x+Math.cos(a)*d*.7,b.y+Math.sin(a)*d*.7,b.x+Math.cos(a)*d,b.y+Math.sin(a)*d,'#fff8c4',5*inv);
+        }
+      }else{
+        // Crisp ice-crystal splinter burst
+        arc(c,b.x,b.y,62*ease(u),'#9ef6ff',4.5*inv,0,TAU,.6);
+        for(let i=0;i<7;i++){
+          const a=b.seed*.9+i*TAU/7, d=14+u*64;
+          streak(c,b.x+Math.cos(a)*d*.6,b.y+Math.sin(a)*d*.6,b.x+Math.cos(a)*d,b.y+Math.sin(a)*d,'#d8ffff',3.8*inv);
+        }
+      }
       c.restore();
     }
     for(const call of this.callouts){

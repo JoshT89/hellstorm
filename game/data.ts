@@ -29,6 +29,29 @@ export const bossIds = [9, 10, 11, 17, 18, 19] as const;
 export const isBoss = (k: number) => k === 9 || k === 10 || k === 11 || k >= 17;
 export const isAir = (k: number) => k === 3 || k === 13;
 
+export type ThreatBadge = { label: string; tone: 'boss' | 'air' | 'shield' | 'regen' | 'armour' | 'swarm' };
+export function waveThreats(groups: Group[]): ThreatBadge[] {
+  const badges: ThreatBadge[] = [];
+  let count = 0;
+  let hasBoss = false, hasAir = false, hasShield = false, hasRegen = false, hasArmour = false, hasSplit = false;
+  for (const [k, n] of groups) {
+    count += n;
+    if (isBoss(k)) hasBoss = true;
+    if (isAir(k)) hasAir = true;
+    if (k === 15 || k === 19) hasShield = true;
+    if (k === 6 || k === 16 || k === 17) hasRegen = true;
+    if (foes[k]?.armour >= 0.25) hasArmour = true;
+    if (k === 4 || k === 12) hasSplit = true;
+  }
+  if (hasBoss) badges.push({ label: 'BOSS', tone: 'boss' });
+  if (hasAir) badges.push({ label: 'AIR', tone: 'air' });
+  if (hasShield) badges.push({ label: 'SHIELD', tone: 'shield' });
+  if (hasRegen) badges.push({ label: 'REGEN', tone: 'regen' });
+  if (hasArmour) badges.push({ label: 'ARMOUR', tone: 'armour' });
+  if (hasSplit || count >= 18) badges.push({ label: 'SWARM', tone: 'swarm' });
+  return badges.slice(0, 3);
+}
+
 export type FoeSpec = {
   name:string; hp:number; speed:number; size:number; bounty:number; hit:number; armour:number;
   trait:string; desc:string; weak?:string; resist?:string;

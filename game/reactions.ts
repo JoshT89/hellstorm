@@ -1,12 +1,15 @@
 import {isAir} from './data';
-import type {Unit} from './sim';
+import type {Sound, Unit} from './sim';
 
+export type ReactionVfx = 'thermal' | 'shield' | 'cauterize' | 'purify' | 'aegis' | 'shatter';
 export type Reaction = {
   mult: number;
   heal?: number;
   callout?: { text: string; color: string; stroke: string };
   apply?: (e: Unit) => void;
   shatterAegis?: boolean;
+  vfx?: ReactionVfx;
+  sfx?: Sound;
 };
 
 const FIRE = new Set([2, 4, 16]);       // Hellfire, Scorcher, Magma Vat
@@ -24,6 +27,8 @@ export function evaluateReaction(e: Unit, towerKind: number): Reaction {
     if (FIRE.has(towerKind) || towerKind === SOLAR) {
       return {
         mult: 1.6,
+        vfx: 'cauterize',
+        sfx: 'sear',
         callout: { text: 'CAUTERIZE!', color: '#ffae42', stroke: '#3a0e04' }
       };
     }
@@ -41,6 +46,8 @@ export function evaluateReaction(e: Unit, towerKind: number): Reaction {
     if (towerKind === 17 && e.slow > 0) {
       return {
         mult: 1.4,
+        vfx: 'shatter',
+        sfx: 'shatter',
         callout: { text: 'SHATTER!', color: '#9ef6ff', stroke: '#0b243c' }
       };
     }
@@ -59,6 +66,8 @@ export function evaluateReaction(e: Unit, towerKind: number): Reaction {
     if (ICE.has(towerKind)) {
       return {
         mult: 2.2,
+        vfx: 'thermal',
+        sfx: 'shatter',
         apply: u => {
           u.acid = Math.max(u.acid, 4);
           u.brittle = Math.max(u.brittle ?? 0, 3);
@@ -84,6 +93,8 @@ export function evaluateReaction(e: Unit, towerKind: number): Reaction {
     if (KINETIC.has(towerKind)) {
       return {
         mult: 1.65,
+        vfx: 'shield',
+        sfx: 'shatter',
         apply: u => {
           u.shield = 0;
           u.shieldDown = 3.5;
@@ -94,6 +105,8 @@ export function evaluateReaction(e: Unit, towerKind: number): Reaction {
     if (towerKind === 6) {
       return {
         mult: 1.25,
+        vfx: 'shield',
+        sfx: 'shatter',
         apply: u => {
           u.shield = 0;
           u.shieldDown = 4;
@@ -109,6 +122,8 @@ export function evaluateReaction(e: Unit, towerKind: number): Reaction {
     if (towerKind === 6 || towerKind === SOLAR) {
       return {
         mult: 1.55,
+        vfx: 'purify',
+        sfx: 'sear',
         apply: u => { u.antiHeal = Math.max(u.antiHeal ?? 0, 4); },
         callout: { text: 'PURIFIED!', color: '#d8ff66', stroke: '#1e2c04' }
       };
@@ -131,6 +146,8 @@ export function evaluateReaction(e: Unit, towerKind: number): Reaction {
     if (towerKind === 4 || towerKind === 6 || towerKind === SOLAR) {
       return {
         mult: 1.45,
+        vfx: 'purify',
+        sfx: 'sear',
         apply: u => { u.antiHeal = Math.max(u.antiHeal ?? 0, 4); },
         callout: { text: 'MAW SEARED!', color: '#ffaa44', stroke: '#3c070a' }
       };
@@ -178,6 +195,8 @@ export function evaluateReaction(e: Unit, towerKind: number): Reaction {
     if (ENERGY.has(towerKind)) {
       return {
         mult: 1.25,
+        vfx: 'aegis',
+        sfx: 'shatter',
         shatterAegis: true,
         apply: u => {
           u.aegis = 0;

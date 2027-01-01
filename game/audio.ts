@@ -11,10 +11,12 @@ class Mixer {
   fuzz?:AudioBuffer;
   private score?:GainNode;
   private attack?:GainNode;
+  private subBoost?:BiquadFilterNode;
   private orchestra?:ClassicalOrchestra;
   private loading=false;
   private enabled=true;
   private fighting=false;
+  private highIntensity=false;
   private classicalMode=false;
   busy:Partial<Record<Sound,number>>={};
   private effects?:CombatAudio;
@@ -46,6 +48,12 @@ class Mixer {
     this.fighting=active;
     this.syncMusic();
   }
+  set intensity(level:number){
+    const high=level>0;
+    if(high===this.highIntensity)return;
+    this.highIntensity=high;
+    this.syncMusic();
+  }
   private syncMusic=()=>{
     const c=this.ctx;
     if(!c)return;
@@ -54,9 +62,11 @@ class Mixer {
     const playClassical=audible&&this.classicalMode;
     if(playDnb&&!this.score&&!this.loading)void this.loadScore(c);
     this.score?.gain.setTargetAtTime(playDnb?.38:0,c.currentTime,.045);
-    this.attack?.gain.setTargetAtTime(this.fighting?1.15:0,c.currentTime,this.fighting?.045:.2);
+    const boost=this.fighting&&this.highIntensity;
+    this.attack?.gain.setTargetAtTime(this.fighting?(boost?1.38:1.15):0,c.currentTime,this.fighting?.045:.2);
+    this.subBoost?.gain.setTargetAtTime(boost?7.6:4.8,c.currentTime,.18);
     if(playClassical&&!this.orchestra)this.orchestra=new ClassicalOrchestra(c);
-    this.orchestra?.setState(playClassical,this.fighting);
+    this.orchestra?.setState(playClassical,this.fighting,boost);
   }
   private async loadScore(c:AudioContext){
     this.loading=true;
@@ -68,7 +78,7 @@ class Mixer {
     try{
       const layers=await Promise.all([load("pit-signal"),load("pit-signal-combat")]);
       // Heavy DnB sub-bass boost & tight punch compressor
-      const subBoost=c.createBiquadFilter();
+      const subBoost=this.subBoost=c.createBiquadFilter();
       subBoost.type="lowshelf";
       subBoost.frequency.value=86;
       subBoost.gain.value=4.8;
@@ -174,6 +184,21 @@ class Mixer {
         this.note(1800,420,.85,.28,"noise");
         [261.63,329.63,392,523.25,659.25,783.99,1046.5].forEach((hz,i)=>this.note(hz,hz*1.01,1.6,.18,"triangle",i*.095));
         [523.25,659.25,1046.5].forEach((hz)=>this.note(hz,hz*1.005,2.2,.15,"sine",.75));
+        break;
+      case "shatter":
+        this.note(2600,680,.26,.22,"noise");
+        [1320,1760,2349,3135].forEach((hz,i)=>this.note(hz,hz*.82,.24,.11,"triangle",i*.028));
+        this.note(135,38,.28,.34,"sine");
+        break;
+      case "sear":
+        this.note(4200,1100,.24,.2,"noise");
+        this.note(520,240,.2,.12,"triangle");
+        break;
+      case "boss":
+        this.note(73.4,69,.98,.38,"sawtooth");
+        this.note(110,104,.94,.3,"sawtooth",.04);
+        this.note(92,28,.85,.44,"sine");
+        this.note(900,180,.55,.18,"noise",.06);
         break;
       case "boom":this.note(127,26,.49,.64);this.note(760,0,.42,.62,"noise");break;
       case "alarm":this.note(210,70,.45,.19,"square");break;
