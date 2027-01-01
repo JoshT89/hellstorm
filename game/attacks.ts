@@ -86,55 +86,76 @@ export function detonate(c:Brush,x:number,y:number,d:number,seed:number,size=1){
   if(d<0||d>1.07)return;
   c.save();c.translate(x,y);c.scale(size,size);
   const rise=ease(d*5),hot=clamp(1-d*1.83),flash=clamp(1-d*4);
-  if(d<.54){
-    glow(c,0,0,260,'#ff4208',hot);
-    arc(c,0,14,147*ease(d*3.1),'#ff7e18bc',21*hot,0,TAU,.66);
-    arc(c,0,14,156*ease(d*3),'#ffd895',6*hot,0,TAU,.66);
-  }
-  if(d>.12){
-    for(let i=0;i<6;i++){
-      const a=TAU*i/6+seed,length=rise*(72+noise(seed+i)*40);
-      cell(c,Cell.Smoke,cos(a)*length,sin(a)*length*.62-d*42,56+92*d,a+d*.7,clamp((d-.12)*5)*clamp((1-d)*1.35)*.74);
+  if(d<.58){
+    glow(c,0,0,285,'#ff3c08',hot);
+    // Double expanding pressure shockwave rings (outer fiery shock + inner white-hot wave).
+    arc(c,0,14,162*ease(d*3.2),'#ff6e12cc',24*hot,0,TAU,.66);
+    arc(c,0,14,174*ease(d*3),'#ffdf9e',7*hot,0,TAU,.66);
+    if(d<.32){
+      const w=clamp(1-d/.32);
+      arc(c,0,10,126*ease(d*5.2),'#fff8e0',10*w,0,TAU,.64);
     }
-    cell(c,Cell.Ash,0,-d*27,135+151*rise,seed*.7+d*.45,clamp((d-.16)*5)*clamp((.96-d)*2.3));
   }
-  cell(c,Cell.Boom,0,-d*64,124+167*rise,seed*.5+d*.5,clamp((.57-d)*4));
-  cell(c,Cell.Shock,0,0,100+166*rise,seed+d*1.8,flash);
+  if(d>.1){
+    for(let i=0;i<7;i++){
+      const a=TAU*i/7+seed,length=rise*(78+noise(seed+i)*44);
+      const sx=cos(a)*length,sy=sin(a)*length*.62-d*46;
+      const sa=clamp((d-.1)*5)*clamp((1-d)*1.35)*.78;
+      // Rim-lit dark charcoal & ember smoke clouds.
+      cell(c,Cell.Smoke,sx,sy,60+98*d,a+d*.7,sa);
+      if(d<.52)glow(c,sx,sy,46*hot,'#ff4a14',hot*.42);
+    }
+    cell(c,Cell.Ash,0,-d*30,142+160*rise,seed*.7+d*.45,clamp((d-.15)*5)*clamp((.96-d)*2.3));
+  }
+  cell(c,Cell.Boom,0,-d*66,132+176*rise,seed*.5+d*.5,clamp((.58-d)*4));
+  cell(c,Cell.Shock,0,0,108+176*rise,seed+d*1.8,flash);
   if(flash){
-    glow(c,0,0,151,'#ffab23',flash);
-    gleam(c,0,0,194*flash,'#fffcde',-.08);
+    glow(c,0,0,168,'#ffaa22',flash);
+    gleam(c,0,0,210*flash,'#fffde2',-.08);
   }
-  shower(c,0,0,d,seed,'#ff921b',28,492);
-  shower(c,0,4,d,seed+47,'#ff5723',15,380,-PI/2,2.4);
+  // Charred shrapnel debris flecks & molten spark showers.
+  for(let i=0;i<8;i++){
+    const a=seed*.7+i*TAU/8,v=150+noise(seed+i*19)*190;
+    const dx=cos(a)*v*d,dy=sin(a)*v*d*.58-220*d+420*d*d;
+    oval(c,dx,dy,(6+noise(i+seed)*5)*(1-d*.7),(4+noise(i+9)*3)*(1-d*.7),'#1f1210',a+d*9);
+  }
+  shower(c,0,0,d,seed,'#ff941d',32,530);
+  shower(c,0,4,d,seed+47,'#ff4e1c',18,410,-PI/2,2.5);
   c.restore();
 }
 function tracer(c:Brush,s:Shot,p:Path,t:number,d:number,a:number,len:number){
   const {x,y}=p.start;
-  if(t<.115){
-    const hot=1-t/.115;
-    glow(c,x,y,78,'#ff9e22',hot);
-    cell(c,Cell.Flash,x+cos(a)*21,y+sin(a)*21,93+16*hot,a,hot);
+  if(t<.12){
+    const hot=1-t/.12;
+    glow(c,x,y,86,'#ff9a22',hot);
+    // Crisp directional muzzle-blast cone.
+    c.save();c.translate(x,y);c.rotate(a);
+    streak(c,0,0,42*hot,0,'#fff9d6',10*hot);
+    streak(c,4,0,34*hot,-12*hot,'#ff8d2499',4*hot);
+    streak(c,4,0,34*hot,12*hot,'#ff8d2499',4*hot);
+    c.restore();
+    cell(c,Cell.Flash,x+cos(a)*21,y+sin(a)*21,98+18*hot,a,hot);
   }
   if(d<.055){
-    const head=clamp(t/flight[0])*len,tail=clamp((t-.045)/flight[0])*len;
+    const head=clamp(t/flight[0])*len,tail=clamp((t-.05)/flight[0])*len;
     c.save();c.translate(x,y);c.rotate(a);
-    streak(c,tail,0,head,0,'#f5460acc',10);
-    streak(c,tail,0,head,0,'#ffbd1d',6);
-    streak(c,tail,0,head,0,'#ffffe3',2.8);
-    gleam(c,head,0,12,'#fffcc8');c.restore();
+    streak(c,tail,0,head,0,'#d43208cc',12);
+    streak(c,tail,0,head,0,'#ffae18',6.8);
+    streak(c,tail,0,head,0,'#ffffeb',3.2);
+    gleam(c,head,0,16,'#fffcd2');c.restore();
   }
-  // Cartoony brass ejections fly out the opposite side of the turret.
+  // Gleaming tumbling brass shell casings eject out the side.
   for(let i=0;i<2;i++){
     const dt=t-i*.043;
-    if(dt<0||dt>.45)continue;
-    const px=s.x+s.pose.face*(20+dt*(91+noise(s.seed+i)*67)),py=s.y-23-dt*174+dt*dt*759;
-    const turn=dt*23+i;
-    streak(c,px,py,px+cos(turn)*11,py+sin(turn)*11,'#5b2613',6);
-    streak(c,px,py,px+cos(turn)*11,py+sin(turn)*11,'#ffce60',3);
+    if(dt<0||dt>.46)continue;
+    const px=s.x+s.pose.face*(20+dt*(96+noise(s.seed+i)*68)),py=s.y-23-dt*180+dt*dt*765;
+    const turn=dt*25+i;
+    streak(c,px,py,px+cos(turn)*12,py+sin(turn)*12,'#4b200e',6.5);
+    streak(c,px,py,px+cos(turn)*12,py+sin(turn)*12,'#ffd86c',3.4);
   }
   if(d>=0){
-    cell(c,Cell.Star,p.end.x,p.end.y,65,a,1-d*6);
-    shower(c,p.end.x,p.end.y,d,s.seed,'#ffb639',6,196,a,2.2);
+    cell(c,Cell.Star,p.end.x,p.end.y,72,a,1-d*6);
+    shower(c,p.end.x,p.end.y,d,s.seed,'#ffbd3e',8,235,a+PI,2.2);
   }
 }
 function freeze(c:Brush,s:Shot,p:Path,t:number,d:number,a:number){
@@ -262,12 +283,12 @@ function pierce(c:Brush,s:Shot,p:Path,t:number,a:number,len:number){
     streak(c,0,0,end,0,'#0d8bff',15*strength);
     streak(c,0,0,end,0,'#b4ffff',9*strength);
     streak(c,0,0,end,0,'#ffffff',5*strength);
-    // Twin expanding Mach shock cones along the railgun slug path.
-    for(let i=0;i<2;i++){
-      const mx=end*(.24+i*.34);
-      const mr=10+(1-strength)*22;
-      arc(c,mx,0,mr,'#9ef8ff',3.2*strength,-1.15,2.3,.55);
-      arc(c,mx-7,0,mr*.75,'#ffffff',1.8*strength,-1.05,2.1,.45);
+    // Three expanding supersonic Mach shock-rings along the railgun slug path.
+    for(let i=0;i<3;i++){
+      const mx=end*(.2+i*.29);
+      const mr=12+(1-strength)*28;
+      arc(c,mx,0,mr,'#9ef8ff',3.6*strength,-1.18,2.36,.52);
+      arc(c,mx-8,0,mr*.76,'#ffffff',2*strength,-1.08,2.16,.44);
     }
     for(let i=0;i<4;i++){
       const x=end*(.1+i*.198+t*.44);
@@ -324,6 +345,14 @@ function redline(c:Brush,s:Shot,p:Path,t:number,a:number,len:number){
     streak(c,0,0,len,0,'#ff0018',10*w);
     streak(c,0,0,len,0,'#ff6828',6*w);
     streak(c,0,0,len,0,'#fff6ce',3.3*w);
+    // Helical superheated plasma filament wrapped tightly around the beam.
+    c.beginPath();
+    for(let j=0;j<=18;j++){
+      const u=j/18;
+      const py=sin(u*PI*5-t*26)*7.5*w;
+      if(!j)c.moveTo(0,py);else c.lineTo(len*u,py);
+    }
+    c.strokeStyle='#ffe28acc';c.lineWidth=2.6*fade;c.stroke();
     if(s.heat>.5){
       const heatU=clamp((s.heat-.5)*1.2);
       for(let i=0;i<3;i++){
@@ -470,7 +499,14 @@ function scatter(c:Brush,s:Shot,p:Path,t:number,d:number,a:number){
     streak(c,x0,y0,x1,y1,'#fffce3',2.1*flash);
   }
   arc(c,x,y,s.range*ease(t*4),'#ff9736',9*clamp(1-t*3),a-.57,1.14);
-  if(d>=0)shower(c,p.end.x,p.end.y,d,s.seed,'#ffbd43',18,385,a,1.6);
+  // Eject heavy brass shotgun hull sideways on discharge.
+  if(t<.42){
+    const px=s.x+s.pose.face*(16+t*115),py=s.y-20-t*165+t*t*700;
+    const turn=t*19;
+    streak(c,px,py,px+cos(turn)*14,py+sin(turn)*14,'#4d140c',7.5);
+    streak(c,px,py,px+cos(turn)*14,py+sin(turn)*14,'#e8442a',4.5);
+  }
+  if(d>=0)shower(c,p.end.x,p.end.y,d,s.seed,'#ffbd43',22,420,a,1.75);
 }
 
 function sunlance(c:Brush,s:Shot,p:Path,t:number,d:number){

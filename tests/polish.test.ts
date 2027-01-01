@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createCanvas, loadImage, Path2D } from '@napi-rs/canvas';
 import { foes, waveThreats } from '../game/data';
 import { drawDemon } from '../game/demons';
+import { Gore, fluidOf } from '../game/gore';
 import { evaluateReaction } from '../game/reactions';
 import { Run, type Unit } from '../game/sim';
 
@@ -77,4 +78,35 @@ test('waveThreats prioritizes tactical tags and caps at 3', () => {
     waveThreats([[16, 2], [14, 2], [4, 2]]).map(b => b.label),
     ['REGEN', 'ARMOUR', 'SWARM']
   );
+});
+
+test('all 6 distinct demon blood colors and explosive organ/bone deaths render cleanly', () => {
+  Object.assign(globalThis, {
+    Path2D,
+    document: { createElement: () => Object.assign(createCanvas(1, 1), { addEventListener() {} }) }
+  });
+  const seen = new Set(foes.map((_, k) => fluidOf(k)));
+  assert.deepEqual(Array.from(seen).sort(), ['bile', 'blood', 'gold', 'magma', 'soul', 'void']);
+
+  const canvas = createCanvas(480, 480);
+  const c = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const sigs = new Set<string>();
+  for (const kind of [0, 4, 3, 5, 8, 10]) {
+    const gore = new Gore();
+    gore.kill(240, 240, kind, 2, 0, 0);
+    c.clearRect(0, 0, 480, 480);
+    gore.drawGround(c, 0.14);
+    gore.drawAir(c, 0.14);
+    const data = c.getImageData(0, 0, 480, 480).data;
+    let opaque = 0, rSum = 0, gSum = 0, bSum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] > 80) {
+        opaque++;
+        rSum += data[i]; gSum += data[i + 1]; bSum += data[i + 2];
+      }
+    }
+    assert.ok(opaque > 20000, `${foes[kind].name} death burst produced too few pixels (${opaque})`);
+    sigs.add(`${Math.round(rSum / opaque / 15)},${Math.round(gSum / opaque / 15)},${Math.round(bSum / opaque / 15)}`);
+  }
+  assert.equal(sigs.size, 6, 'expected 6 visually distinct blood color palettes across demons');
 });

@@ -4,54 +4,13 @@
 type Bounds = [left:number, top:number, right:number, bottom:number];
 type Cut = [part:string, pivotX:number, pivotY:number, bounds:Bounds, path:string];
 
-const patterns: Cut[][] = [
-  [], // Cinderling (upgraded full-body grimdark sprite)
-  [], // Ash hound (upgraded full-body grimdark sprite)
-  [], // Ironhide (upgraded full-body grimdark sprite)
-  [], // Nightwing (upgraded full-body grimdark sprite)
-  [], // Bile sac (upgraded full-body grimdark sprite)
-  [], // Wraith (upgraded full-body grimdark sprite)
-  [], // Blood priest (upgraded full-body grimdark sprite)
-  [], // Mawling (upgraded full-body grimdark sprite)
-  [], // Basalt (upgraded full-body grimdark sprite)
-  [ // The Warden
-    ["fist",56,163,[8,129,156,236],"M0 148Q47 119 90 140L133 159L154 203L121 234L64 222L0 197Z"],
-    ["claw",229,194,[193,149,300,249],"M195 175L234 151L300 161V263H224L213 227Z"],
-    ["leg",162,212,[116,190,236,299],"M114 214Q160 183 191 196L222 247L256 300H119L124 257Z"],
-    ["far",91,223,[0,211,123,288],"M0 190L121 193L137 240L91 300H0Z"],
-  ],
-  [ // Ossuary Rex
-    ["fist",73,133,[22,88,127,196],"M24 121L54 93Q92 80 112 126L125 153L81 193L34 194Z"],
-    ["claw",233,166,[216,129,298,212],"M224 132L300 126V244H240L218 181Z"],
-    ["leg",178,228,[141,192,252,300],"M147 223L195 194L240 216L266 300H139Z"],
-    ["far",118,232,[43,207,146,294],"M28 300L60 237L120 209L150 265Z"],
-    ["cloak",101,177,[2,135,131,279],"M0 98L52 92L68 170L129 189L103 218L73 236L30 300H0Z"],
-  ],
-  [ // Malachar
-    ["fist",53,166,[5,133,147,272],"M0 159Q34 118 87 149L136 180L145 225L109 273L63 267L45 240L0 237Z"],
-    ["claw",240,197,[206,159,300,265],"M208 179Q240 157 260 164L300 159V285H232L218 221Z"],
-    ["leg",167,224,[129,195,227,293],"M116 221Q145 183 201 205L222 236L245 300H124Z"],
-    ["far",82,231,[0,235,92,291],"M0 191L95 210L98 238L89 300H0Z"],
-  ],
-];
+// All 20 enemies now use the unified sub-rectangle drawWalk() rig below.
+const patterns: Cut[][] = [];
 
 // Behind each moving limb, an overlapping patch of the original artwork
 // supplies the flesh, armour or fabric hidden by the resting pose.
 type Socket = [cx:number, cy:number, rx:number, ry:number];
-const joints: Socket[][] = [
-  [],
-  [],
-  [],
-  [],
-  [],
-  [],
-  [],
-  [],
-  [],
-  [[134,191,69,41],[58,160,54,43],[224,176,31,34]],
-  [[84,140,53,52],[126,215,75,35],[221,174,25,21]],
-  [[101,205,84,61],[228,191,38,42]],
-];
+const joints: Socket[][] = [];
 
 type Tile = {x:number; y:number; col:number; row:number; px:number; py:number; width:number; height:number};
 export type Rig = {atlas:HTMLCanvasElement; parts:Record<string,Tile>};

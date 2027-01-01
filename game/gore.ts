@@ -1,6 +1,6 @@
 import { foes, isAir, isBoss, W } from "./data";
-import { blit, tile, type Fluid, type Mark, type Part } from "./gore-art";
-import { clamp, TAU, type Brush as C } from "./ink";
+import { blit, fluidColors, tile, type Fluid, type Mark, type Part } from "./gore-art";
+import { arc, clamp, ease, oval, TAU, type Brush as C } from "./ink";
 
 type Decal = {
   mark:Mark; fluid:Fluid; x:number; y:number; w:number; h:number; angle:number;
@@ -13,34 +13,43 @@ type Fragment = {
   // Position after projection. The shadow and the flying sprite share it.
   px:number; py:number; altitude:number;
 };
+type DeathBurst = {
+  x:number; y:number; r:number; fluid:Fluid; start:number; dur:number; seed:number;
+};
 
 const drops = ["pool0","pool1","pool2"] as const;
 // Each demon has a signature fragment at the start, then its other body parts.
 const remains:readonly Part[][] = [
-  ["horn","forearm","ribcage","eye","jaw","heart","flesh","leg"],
-  ["jaw","leg","ribcage","bone","heart","flesh","horn"],
-  ["plate","forearm","ribcage","plate","bone","jaw","heart","horn"],
-  ["wing","claw","wing","ribcage","bone","heart","flesh"],
-  ["sac","eye","heart","flesh","sac","ribcage","forearm"],
-  ["skull","ribcage","bone","ice","bone"],
-  ["skull","ribcage","jaw","heart","bone","flesh","eye"],
-  ["eye","claw","heart","eye","jaw","claw","ribcage","flesh"],
-  ["rock","rock","heart","flesh","jaw","rock"],
-  ["piston","plate","ribcage","piston","heart","horn","forearm","leg","jaw","plate","leg","horn","eye","flesh"],
-  ["crown","skull","ribcage","bone","jaw","horn","bone","bone","bone","bone","horn","plate","bone"],
-  ["horn","heart","ribcage","forearm","leg","horn","flesh","eye","jaw","plate","leg","forearm","eye","claw"],
-  ["sac","eye","claw","ribcage","sac","heart","flesh","leg"],
-  ["wing","skull","claw","wing","bone","ribcage","eye","flesh"],
-  ["rock","rock","heart","jaw","ribcage","rock","flesh"],
-  ["eye","skull","claw","bone","ribcage","flesh"],
-  ["plate","heart","ribcage","forearm","jaw","sac","flesh","leg"],
-  ["jaw","heart","ribcage","forearm","horn","flesh","eye","claw","leg","plate","jaw","bone","skull","flesh"],
-  ["skull","crown","ribcage","sac","bone","claw","horn","eye","plate","leg","bone","skull","sac","flesh"],
-  ["horn","crown","wing","wing","skull","ribcage","heart","plate","claw","jaw","bone","horn","eye","flesh"],
+  ["horn","guts","forearm","ribcage","spine","eye","jaw","heart","flesh","femur","leg"],
+  ["fangs","guts","jaw","leg","spine","ribcage","femur","liver","heart","flesh","horn"],
+  ["plate","guts","forearm","ribcage","spine","plate","femur","brain","fangs","heart","horn"],
+  ["wing","guts","claw","wing","ribcage","spine","femur","eye","heart","flesh"],
+  ["sac","guts","liver","eye","heart","flesh","sac","ribcage","brain","forearm"],
+  ["skull","spine","ribcage","femur","bone","ice","bone"],
+  ["skull","brain","guts","ribcage","spine","jaw","heart","femur","bone","eye"],
+  ["fangs","eye","guts","claw","heart","brain","jaw","ribcage","liver","flesh"],
+  ["rock","rock","heart","guts","spine","flesh","fangs","rock"],
+  ["piston","guts","plate","spine","ribcage","piston","brain","heart","horn","forearm","femur","fangs","plate","leg","liver","flesh"],
+  ["crown","skull","spine","guts","ribcage","femur","jaw","horn","bone","brain","bone","plate","bone"],
+  ["horn","guts","brain","spine","heart","ribcage","forearm","femur","fangs","liver","eye","jaw","plate","leg","claw"],
+  ["sac","guts","eye","claw","ribcage","liver","sac","brain","heart","flesh","femur"],
+  ["wing","skull","guts","claw","wing","spine","femur","ribcage","eye","fangs"],
+  ["rock","rock","guts","heart","spine","fangs","ribcage","liver","rock","flesh"],
+  ["eye","brain","guts","skull","claw","spine","bone","ribcage","fangs"],
+  ["plate","guts","liver","spine","heart","ribcage","brain","forearm","fangs","sac","femur","leg"],
+  ["fangs","guts","brain","spine","heart","ribcage","liver","forearm","horn","flesh","eye","claw","femur","plate","jaw","skull"],
+  ["skull","guts","crown","spine","ribcage","sac","brain","bone","claw","horn","eye","plate","femur","liver","sac"],
+  ["horn","crown","wing","guts","wing","skull","spine","brain","ribcage","heart","plate","claw","fangs","femur","liver","eye"],
 ];
 
 const gravity=1980;
-const fluidOf=(kind:number):Fluid=>[4,12,16,18].includes(kind) ? "bile" : [5,13,15].includes(kind) ? "soul" : [8,14,19].includes(kind) ? "magma" : "blood";
+export const fluidOf=(kind:number):Fluid=>
+  [3,13,15].includes(kind) ? "void" :
+  [4,12,16,18].includes(kind) ? "bile" :
+  kind===5 ? "soul" :
+  [8,14].includes(kind) ? "magma" :
+  [10,19].includes(kind) ? "gold" :
+  "blood";
 const elevation=(kind:number)=>isAir(kind)?28:(kind===5||kind===15)?14:0;
 
 // The simulation clock drives everything, including the first bounce. A single
@@ -51,10 +60,11 @@ export class Gore {
   private air:Fragment[]=[];
   private pools:Decal[]=[];
   private stains:Decal[]=[];
+  private bursts:DeathBurst[]=[];
 
   clear(){
     this.clock=0;
-    this.air.length=this.pools.length=this.stains.length=0;
+    this.air.length=this.pools.length=this.stains.length=this.bursts.length=0;
   }
 
   private random(){
@@ -81,23 +91,25 @@ export class Gore {
     const size=foes[kind].size;
     const f=fluidOf(kind);
     const force=Math.sqrt(clamp(power));
-    const scatter=weapon===2||weapon===8||weapon<0;
+    const scatter=weapon===2||weapon===8||weapon===13||weapon===16||weapon<0;
+    const heavyKinetic=weapon===5||weapon===10||weapon===13||weapon===14||weapon===15;
     const height=size*(.28+this.random()*.17)+elevation(kind);
     const angle=weapon===10 ? dir+Math.PI/2 : dir;
-    const count=this.air.length>220?3:5+Math.round(5*force)+(scatter?3:0);
+    const count=this.air.length>240?3:6+Math.round(6*force)+(scatter?4:0)+(heavyKinetic?3:0);
     const ox=x+((this.random()-.5)*.28+.21*Math.cos(angle))*size;
     const oy=y+Math.sin(angle)*.14*size;
     for(let i=0;i<count;i++){
-      const a=angle+(this.random()-.5)*(scatter?5.1:weapon===5?.78:2.1);
-      const speed=(130+this.random()*185)*(1+force*.85);
-      const lift=40+this.random()*(135+force*170);
-      this.fragment(ox,oy,height,a,speed,lift,i<=1?"splash":"drop",f,
-        (7.5+this.random()*8.5+force*6)*(i===0?1.45:1),time);
+      const spread=scatter?5.1:heavyKinetic?.88:2.1;
+      const a=angle+(this.random()-.5)*spread;
+      const speed=(145+this.random()*205)*(1+force*.92)*(heavyKinetic?1.18:1);
+      const lift=45+this.random()*(150+force*190);
+      this.fragment(ox,oy,height,a,speed,lift,i<=2?"splash":"drop",f,
+        (8+this.random()*9+force*6.5)*(i===0?1.52:1),time);
     }
-    if(weapon===1||power>.26||(foes[kind].armour&&this.random()<.28)){
-      const part=weapon===1?"ice":kind===8?"rock":foes[kind].armour?"plate":"flesh";
-      this.fragment(ox,oy,height,dir,165+this.random()*105,235+this.random()*115,
-        part,f,20+force*12,time);
+    if(weapon===1||power>.22||heavyKinetic||(foes[kind].armour&&this.random()<.36)){
+      const part=weapon===1?"ice":kind===8||kind===14?"rock":foes[kind].armour?"plate":"flesh";
+      this.fragment(ox,oy,height,dir,175+this.random()*120,245+this.random()*125,
+        part,f,22+force*13,time);
     }
     this.trim();
   }
@@ -110,7 +122,7 @@ export class Gore {
     const cut=weapon===10;
     const units=Math.sqrt(size/86);
     const height=size*.38+elevation(kind);
-    const width=size*(2.35+.52*this.random());
+    const width=size*(2.6+.6*this.random());
     // Repeated kills at a choke point should refresh the stain without
     // leaving a stack of large, opaque puddles on top of one another.
     for(const p of this.pools){
@@ -120,46 +132,63 @@ export class Gore {
     this.pools.push({
       mark:drops[Math.floor(this.random()*3)],fluid:f,x,y,
       w:width,h:width*(.52+.24*this.random()),angle:this.random()*1.08-.54,
-      start:time,life:boss?58:28+this.random()*11,
+      start:time,life:boss?64:32+this.random()*12,
     });
-    // Violent arterial burst + flying demon organs, ribs, horns & skulls.
-    const busy=this.air.length>220;
-    const jets=boss?26:busy?9:blast?18:13;
+    if(boss||size>=110){
+      const offA=this.random()*TAU, offD=size*.45;
+      this.pools.push({
+        mark:drops[Math.floor(this.random()*3)],fluid:f,
+        x:x+Math.cos(offA)*offD,y:y+Math.sin(offA)*offD*.45,
+        w:width*.68,h:width*.42,angle:this.random()*1.2-.6,
+        start:time+.06,life:boss?58:28,
+      });
+    }
+    // Pressurized blood/ichor explosion burst tinted to this demon's fluid palette.
+    this.bursts.push({
+      x,y:y-height*.85,r:size*(boss?1.75:1.18),fluid:f,
+      start:time,dur:boss?.74:.48,seed:this.seed
+    });
+    // Violent arterial burst + flying demon guts, spines, brains, ribs, horns & skulls.
+    const busy=this.air.length>280;
+    const jets=boss?38:busy?12:blast?26:18;
     for(let i=0;i<jets;i++){
       let a=dir+TAU*(i+this.random())/jets;
       if(cut)a=dir+Math.PI*(i%2+.5)+(this.random()-.5)*1.4;
       else if(!blast&&i%3===0)a=dir+(this.random()-.5)*(jet?.68:1.6);
       if((x<55&&Math.cos(a)<-.45)||(x>W-55&&Math.cos(a)>.45))a=Math.PI-a;
-      const speed=(175+this.random()*275)*units*(blast?1.26:1);
-      const lift=(this.random()*430+65)*units;
-      const thickness=(17+this.random()*15)*units;
-      const fluid=(f==="bile"||f==="magma")&&i%3===0?"blood":f;
-      this.fragment(x,y,height,a,speed,lift,"splash",fluid,thickness,time);
+      const speed=(195+this.random()*320)*units*(blast?1.35:1);
+      const lift=(this.random()*490+85)*units;
+      const thickness=(19+this.random()*17)*units;
+      const wave=boss?(i>=24?.22:i>=12?.11:0):0;
+      this.fragment(x,y,height,a,speed,lift,"splash",f,thickness,time+wave);
       for(let j=1;j<=(boss?4:busy?1:2);j++){
         this.fragment(x,y,height,a+this.random()*.45-.225,
           speed*(.52+this.random()*.86),lift*(.45+this.random()*.84),
-          "drop",fluid,thickness*(.22+this.random()*.38),time+.022*j);
+          "drop",f,thickness*(.25+this.random()*.42),time+wave+.022*j);
       }
     }
     const bits=remains[kind].slice();
-    const pieces=boss?18:busy?5:kind===5?6:7+Number(blast||cut);
+    const extraParts:readonly Part[]=["guts","spine","femur","liver","brain","fangs","ribcage","heart","flesh"];
+    const pieces=boss?26:busy?7:kind===5?8:11+Number(blast||cut)*2;
     for(let i=0;i<pieces;i++){
       const a=dir+TAU*(i+this.random()*.72)/pieces;
       const index=i===0?0:Math.floor(this.random()*bits.length);
-      const part=weapon===1&&i%3===2?"ice":bits.splice(index,1)[0]??"flesh";
-      const w=(i===0?54:27+this.random()*21)*units;
-      const speed=(108+this.random()*195)*(blast?1.4:1);
+      const part=weapon===1&&i%4===3?"ice":bits.splice(index,1)[0]??extraParts[i%extraParts.length];
+      const w=(i===0?58:30+this.random()*24)*units;
+      const speed=(125+this.random()*230)*(blast?1.45:1);
       const dx=Math.cos(a)*size*.18;
       const dz=Math.sin(a)*size*.15;
-      this.fragment(x+dx,y,height+dz,a,speed,(305+this.random()*275)*units,part,f,w,time);
+      const wave=boss?(i>=17?.22:i>=9?.11:0):0;
+      this.fragment(x+dx,y,height+dz,a,speed,(340+this.random()*310)*units,part,f,w,time+wave);
     }
     this.trim();
   }
 
   private trim(){
-    // Keep chaotic slaughter vivid and soaked in blood without unbounded memory.
-    if(this.air.length>380)this.air.splice(0,this.air.length-380);
-    if(this.pools.length>68)this.pools.splice(0,this.pools.length-68);
+    // Keep chaotic slaughter vivid and soaked in multi-colored blood without unbounded memory.
+    if(this.air.length>480)this.air.splice(0,this.air.length-480);
+    if(this.pools.length>84)this.pools.splice(0,this.pools.length-84);
+    if(this.bursts.length>28)this.bursts.splice(0,this.bursts.length-28);
   }
 
   private advance(p:Fragment,t:number){
@@ -214,7 +243,7 @@ export class Gore {
     }
     this.air.length=live;
     if(!live&&!this.stains.length&&!this.pools.length)return;
-    if(this.stains.length>220)this.stains.splice(0,this.stains.length-220);
+    if(this.stains.length>260)this.stains.splice(0,this.stains.length-260);
     c.save();
     this.drawDecals(c,this.pools,time,true);
     this.drawDecals(c,this.stains,time,false);
@@ -227,12 +256,50 @@ export class Gore {
   }
 
   drawAir(c:C,time:number){
+    // Pressurized demonic death-mist explosions & radial blood rings.
+    if(this.bursts.length){
+      let liveB=0;
+      c.save();
+      for(const b of this.bursts){
+        const t=time-b.start;
+        if(t>=b.dur)continue;
+        this.bursts[liveB++]=b;
+        if(t<0)continue;
+        const u=t/b.dur, inv=1-u;
+        const [rim,shade,body,light,shine]=fluidColors[b.fluid];
+        const rad=b.r*ease(u*1.35);
+        c.globalAlpha=inv*.78;
+        arc(c,b.x,b.y,rad,light,9*inv,0,TAU,.78);
+        arc(c,b.x,b.y,rad*.82,shine,4*inv,0,TAU,.78);
+        c.globalAlpha=inv*.52;
+        for(let i=0;i<6;i++){
+          const a=b.seed*.4+i*TAU/6+u*.35;
+          const dist=rad*(.32+.3*u);
+          const mr=b.r*(.26+.2*u);
+          oval(c,b.x+Math.cos(a)*dist,b.y+Math.sin(a)*dist*.72,mr,mr*.76,i%2?shade:body,a);
+        }
+        oval(c,b.x,b.y,b.r*.28*inv,b.r*.22*inv,rim);
+      }
+      this.bursts.length=liveB;
+      c.restore();
+    }
     if(!this.air.length)return;
     for(const p of this.air){
       const t=time-p.start;
       if(t<0)continue;
       const y=p.py-p.altitude;
       if(p.bounce){
+        // Mid-air trailing blood drops behind spinning guts, organs & bones.
+        if(p.altitude>10){
+          const dropTile=tile("drop",p.fluid);
+          const ang=Math.atan2(p.vy,p.vx);
+          c.save();
+          c.globalAlpha=.72*clamp(p.altitude/80);
+          blit(c,dropTile,p.px-p.vx*.024,y-p.vy*.024,p.w*.34,p.w*.22,ang);
+          c.globalAlpha=.46*clamp(p.altitude/80);
+          blit(c,dropTile,p.px-p.vx*.052,y-p.vy*.052,p.w*.24,p.w*.15,ang);
+          c.restore();
+        }
         const tilt=.83+.17*Math.cos(p.spin*t);
         blit(c,tile(p.mark,p.fluid),p.px,y,p.w,p.w*tilt,p.angle+p.spin*t);
       }else{

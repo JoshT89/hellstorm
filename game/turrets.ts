@@ -6,20 +6,20 @@ import type {Tower} from './sim';
 // bearing so the rotating upper assembly can kick independently of the plinth.
 type Rig = {pivot:number;port:[number,number];seam:string;pitch:number;recoil:number};
 const rigs:Rig[]=[
- {pivot:160,port:[36,82],seam:'M0 160L90 158 133 175 155 182 252 172 300 195',pitch:.32,recoil:9},
- {pivot:169,port:[36,72],seam:'M0 170L95 162 143 193 208 181 250 174 300 181',pitch:.42,recoil:6},
- {pivot:167,port:[46,63],seam:'M0 162L79 158 143 190 167 201 215 194 265 168 300 160',pitch:.62,recoil:24},
- {pivot:169,port:[149,46],seam:'M0 123L76 141 124 174 251 135 300 142',pitch:0,recoil:0},
- {pivot:158,port:[87,95],seam:'M0 161L95 160 169 180 246 168 300 211',pitch:.34,recoil:5},
- {pivot:155,port:[16,61],seam:'M0 164L95 150 161 177 202 182 262 150 300 149',pitch:.29,recoil:28},
- {pivot:153,port:[28,76],seam:'M0 134L97 158 153 159 218 164 262 178 300 163',pitch:.28,recoil:11},
- {pivot:160,port:[86,103],seam:'M0 208L80 199 153 174 222 164 300 178',pitch:.24,recoil:0},
- {pivot:167,port:[40,68],seam:'M0 182L68 178 122 189 155 188 239 167 300 178',pitch:.38,recoil:14},
- {pivot:164,port:[122,101],seam:'M0 201L83 189 159 170 244 169 300 184',pitch:.13,recoil:8},
- {pivot:162,port:[78,104],seam:'M0 207L101 205 155 201 240 194 300 175',pitch:0,recoil:0},
- {pivot:160,port:[21,49],seam:'M0 180L84 160 164 188 212 186 267 157 300 169',pitch:.23,recoil:13},
- {pivot:194,port:[38,26],seam:'M0 193L95 191 133 212 201 212 244 194 300 185',pitch:.72,recoil:12},
- {pivot:168,port:[47,70],seam:'M0 193L104 173 166 195 230 190 300 186',pitch:.54,recoil:26},
+ {pivot:186,port:[38,66],seam:'M0 184L95 182 150 198 218 184 300 192',pitch:.24,recoil:9},
+ {pivot:186,port:[36,70],seam:'M0 184L95 182 150 198 218 184 300 192',pitch:.28,recoil:6},
+ {pivot:188,port:[44,62],seam:'M0 186L92 184 150 198 220 182 300 190',pitch:.46,recoil:22},
+ {pivot:192,port:[106,62],seam:'M0 190L90 188 150 202 220 188 300 192',pitch:0,recoil:0},
+ {pivot:192,port:[36,46],seam:'M0 190L90 188 150 202 220 188 300 192',pitch:.36,recoil:5},
+ {pivot:194,port:[24,62],seam:'M0 192L92 190 150 204 220 188 300 194',pitch:.42,recoil:26},
+ {pivot:192,port:[34,88],seam:'M0 190L92 188 150 202 220 186 300 192',pitch:.26,recoil:11},
+ {pivot:192,port:[66,98],seam:'M0 190L92 188 150 202 220 186 300 192',pitch:.22,recoil:0},
+ {pivot:194,port:[56,86],seam:'M0 192L92 190 150 204 220 188 300 194',pitch:.36,recoil:13},
+ {pivot:192,port:[86,118],seam:'M0 190L92 188 150 202 220 186 300 192',pitch:.12,recoil:7},
+ {pivot:192,port:[68,92],seam:'M0 190L92 188 150 202 220 186 300 192',pitch:0,recoil:0},
+ {pivot:192,port:[48,56],seam:'M0 190L92 188 150 202 220 186 300 192',pitch:.24,recoil:12},
+ {pivot:196,port:[28,28],seam:'M0 194L92 192 150 206 220 190 300 196',pitch:.66,recoil:11},
+ {pivot:192,port:[46,90],seam:'M0 190L92 188 150 202 220 186 300 192',pitch:.36,recoil:24},
  {pivot:198,port:[58,92],seam:'M0 196L92 192 150 206 218 194 300 198',pitch:.22,recoil:6},
  {pivot:192,port:[28,84],seam:'M0 190L90 188 150 200 220 188 300 194',pitch:.25,recoil:18},
  {pivot:192,port:[92,98],seam:'M0 194L88 190 150 208 220 192 300 198',pitch:.45,recoil:12},
@@ -35,13 +35,10 @@ function drawPart(c:Brush,img:HTMLImageElement,k:number,head:boolean){
   let pair=masks.get(k);
   if(!pair){
     pair=[300,0].map(bottom=>new Path2D(rigs[k].seam+' L300 '+bottom+'H0Z'));
-    if(k===4)pair.push(new Path2D('M91 0H300V300H0V145L87 120L99 98L86 70Z'));
-    if(k===3)pair.push(new Path2D('M75 71H120V0H177V75H217L300 102V300H0V127Z'));
     masks.set(k,pair);
   }
   c.save();
   c.clip(pair[Number(head)]);
-  if(head&&pair[2])c.clip(pair[2]);
   c.drawImage(img,0,0,300,300);
   c.restore();
 }
@@ -57,10 +54,10 @@ export function aim(t:Tower,target:Point,time:number,seed:number):Pose{
   else angle=clamp(angle,-1.44,.96);
   return {face:flat?1:dx<=0?1:-1,angle,at:time,seed};
 }
-const pods=[[50,29],[19,67],[8,117],[73,128]];
+const pods=[[38,88],[78,104],[122,120],[62,130]];
 export function emitter(t:Tower,pose:Pose,port=0,boardScale=1){
   const rig=rigs[t.kind];
-  const [ax,ay]=t.kind===12&&(port+pose.seed)%2?[22,74]:t.kind===11&&port?[19,116]:t.kind===19&&port%2?[118,144]:t.kind===8?pods[port%4]:rig.port;
+  const [ax,ay]=t.kind===12&&(port+pose.seed)%2?[68,28]:t.kind===11&&port?[28,102]:t.kind===19&&port%2?[118,144]:t.kind===8?pods[port%4]:rig.port;
   const x=ax-150,y=ay-rig.pivot,scale=rigScale(t.level,boardScale);
   const cs=Math.cos(pose.angle),sn=Math.sin(pose.angle);
   return {x:t.x+pose.face*(x*cs-y*sn)*scale,y:t.y-24+(x*sn+y*cs)*scale};
@@ -72,16 +69,9 @@ function mechanisms(c:Brush,t:Tower,pose:Pose,time:number,kick:number){
   const active=clamp(1-(time-pose.at)*2.8);
   const pulse=.5+.5*Math.sin(4*time+t.pad);
   if(k===0){
-    // Animate the individual chambers around the hub.
-    c.save();c.translate(x,y);c.rotate(.28);c.scale(.63,1);
-    oval(c,0,0,49,49,'#171415');arc(c,0,0,46,'#e3b274',5);
-    for(let i=0;i<7;i++){
-      const a=TAU*i/7+pose.seed*.53+kick*1.3;
-      const aX=32*Math.cos(a),aY=32*Math.sin(a);
-      oval(c,aX,aY,12,12,'#746656');oval(c,aX,aY,9,9,'#140d0b');
-      if(i===0||i===3)glow(c,aX,aY,27,'#ff9e27',.33+active);
-    }
-    oval(c,0,0,14,14,'#ac6635');oval(c,0,0,10,10,'#2c1c19');c.restore();
+    // Sleek heated barrel-tip shimmer & rotary chamber glint at the Shredder muzzle.
+    glow(c,x,y,30+kick*24,'#ff9e27',.28+.48*active);
+    gleam(c,x,y,10+active*16,'#ffe89a',pose.seed*.53+kick*1.4);
   }else if(k===1){
     for(let i=0;i<4;i++){
       const u=(i*.27+time*.65)%1;
@@ -98,8 +88,10 @@ function mechanisms(c:Brush,t:Tower,pose:Pose,time:number,kick:number){
     }
     gleam(c,x,y,18+12*pulse,'#fff4ff',time);
   }else if(k===4){
-    const fire=48+10*Math.sin(time*34);
-    cell(c,Cell.Flame,x-16,y-7,fire,.42,1,1.35);
+    // Compact realistic amber pilot-flame glint right at the igniter nozzle.
+    const fire=15+6*Math.sin(time*34)+active*14;
+    glow(c,x,y,fire*1.8,'#ff6a14',.35+.35*active);
+    gleam(c,x,y,fire*.8,'#ffd868',time*9);
   }else if(k===5){
     const f=(time*1.7)%1;
     gleam(c,154-f*112,103-f*32,20*(1-f),'#9bf9ff',.27);
@@ -119,16 +111,16 @@ function mechanisms(c:Brush,t:Tower,pose:Pose,time:number,kick:number){
     }
   }else if(k===12){
     const a=time*4;
-    streak(c,217,51,217+29*Math.cos(a),51+27*Math.sin(a),'#9fffff',4);
-    glow(c,217,51,41,'#31bfff',.35+pulse*.38);
-    glow(c,22,74,38,color,.24+active*.63);
+    streak(c,236,68,236+22*Math.cos(a),68+20*Math.sin(a),'#9fffff',3.4);
+    glow(c,236,68,36,'#31bfff',.32+pulse*.34);
+    glow(c,68,28,32,color,.22+active*.6);
   }else if(k===13){
-    for(let i=-1;i<=1;i++)glow(c,51-i*8,68+i*22,31,'#ff740a',.3+kick*.7);
+    for(let i=-1;i<=1;i++)glow(c,46-i*5,90+i*14,26,'#ff740a',.28+kick*.65);
   }else if(k===10){
-    c.save();c.translate(x,y);c.rotate(.3);c.scale(.76,1);
-    cell(c,Cell.Blade,0,0,204,time*6+(1-active)**2*7);
-    oval(c,0,0,32,32,'#271b1b');oval(c,0,0,21,21,'#918c8d');oval(c,0,-4,12,11,'#443329');
-    c.restore();
+    // Heated saw-edge shimmer & metallic glint centered on the hand-inked blade.
+    glow(c,x,y,48+active*26,'#ff9824',.26+.28*active);
+    arc(c,x,y,52,'#ffd864',2.6,time*8+(1-active)**2*5,TAU*.72);
+    gleam(c,x+28*Math.cos(time*7),y+28*Math.sin(time*7),12+active*16,'#fff4b8',time*9);
   }else if(k===14){
     // Sunlance: pulsing solar crystal core + celestial halo glint.
     const r=22+pulse*9+active*16;
@@ -165,7 +157,7 @@ function mechanisms(c:Brush,t:Tower,pose:Pose,time:number,kick:number){
     }
     gleam(c,210,72,11*blink,'#8efaff',time*4);
   }else{
-    glow(c,20,116,39,'#29fff5',.2+pulse*.32+kick);
+    glow(c,28,102,34,'#29fff5',.2+pulse*.3+kick);
   }
   // Level 2+ branch hardware accents (Heavy amber / Rapid cyan charge strips)
   if(t.level>=2){

@@ -12,6 +12,9 @@ const walkSpecs: Partial<Record<number, WalkSpec>> = {
   6: {kind:"biped", hipY:202, splitX:120, minLegX:34, maxLegX:206, swing:9, lift:8, bob:4, lean:.03},
   7: {kind:"crawler", hipY:184, minX:12, maxX:288, splits:[112,188], swing:12, lift:14, bob:6, lean:.05},
   8: {kind:"biped", hipY:194, splitX:142, minLegX:54, maxLegX:232, swing:11, lift:11, bob:6, lean:.03},
+  9: {kind:"biped", hipY:194, splitX:148, minLegX:72, maxLegX:222, swing:11, lift:10, bob:6, lean:.03},
+  10: {kind:"biped", hipY:198, splitX:148, minLegX:92, maxLegX:208, swing:10, lift:10, bob:5, lean:.03},
+  11: {kind:"biped", hipY:200, splitX:146, minLegX:84, maxLegX:214, swing:12, lift:11, bob:6, lean:.03},
   12: {kind:"crawler", hipY:188, minX:8, maxX:286, splits:[108,198], swing:10, lift:12, bob:5, lean:.04},
   13: {kind:"flyer", leftBox:[0,0,164,132], leftPivot:[148,124], rightBox:[190,0,300,118], rightPivot:[190,114], flapAmp:.32, bob:8},
   14: {kind:"biped", hipY:198, splitX:145, minLegX:64, maxLegX:214, swing:11, lift:11, bob:6, lean:.03},
@@ -25,7 +28,7 @@ const walkSpecs: Partial<Record<number, WalkSpec>> = {
 type C = CanvasRenderingContext2D;
 const TAU = Math.PI*2;
 const {sin, cos, max, min, abs, pow} = Math;
-const foot = [288,249,288,284,288,274,288,268,288,289,294,288,282,272,286,262,286,290,290,288];
+const foot = [288,249,288,284,288,274,288,268,288,288,288,288,282,272,286,262,286,290,290,288];
 const stride = [81,134,78,84,61,140,98,53,87,94,110,105,68,90,82,126,84,96,92,108];
 const hues = [
   "#ff5f13","#ff650d","#ffa52d","#f450ff","#c9fa04","#37efff",
@@ -34,7 +37,7 @@ const hues = [
 ];
 const eyes = [
   [220,74],[234,114],[204,68],[208,126],[196,62],[213,88],
-  [176,86],[192,108],[198,68],[230,106],[209,98],[223,86],
+  [176,86],[192,108],[198,68],[192,92],[152,74],[176,74],
   [202,162],[192,128],[208,108],[220,102],[198,96],[172,78],[198,120],[162,84]
 ];
 
@@ -380,43 +383,27 @@ function render(c:C,e:Unit,img:HTMLImageElement,time:number,gore:boolean,portrai
       walk();
       glow(c,155,138,48+12*wave,color);
       break;
-    case 9: // The Warden's vents ignite as it drops into a charge.
+    case 9: // The Warden: blazing dual shoulder vents, hydraulic march & charge surge.
       for(let i=0;i<2;i++){
-        const x=42+48*i,y=39-20*i;
-        glow(c,x,y,33+12*wave,color);
-        heat(c,x,y,15,charging?125:39,t*4+i*.15,"#ff7c0c",charging?-98:-19);
+        const x=108+48*i,y=42-4*i;
+        glow(c,x,y,34+12*wave,color);
+        heat(c,x,y,15,charging?122:42,t*4+i*.15,"#ff7c0c",charging?-96:-18);
       }
-      part("joints");
-      part("far",-.53+.46*a,-7*a,-13-19*right);
-      part("claw",.29*a,9*a,-13*s);
-      part("body");
-      part("leg",.24-.41*a,-4*a,-23*left);
-      part("fist",.29*a,-13*a,-17*s);
-      spark(c,161,160,9+3*wave,color);
-      if(charging)for(let j=0;j<5;j++)line(c,39,92+j*25,-55-j*11,24,"#ffb12b",5);
+      walk(0,charging?.11:0);
+      spark(c,172,138,10+3*wave,color);
+      if(charging)for(let j=0;j<5;j++)line(c,48,92+j*25,-55-j*11,24,"#ffb12b",5);
       break;
-    case 10: // Royal stride, turning cloak and an outstretched summoning hand.
-      part("joints");
-      part("cloak",.17*wave);
-      part("far",-.43+.48*a,5*a,-28*right);
-      part("claw",.23*a-cast*.49,15*cast,-18*cast);
-      part("body");
-      part("leg",.28-.4*a,7*a,-25*left);
-      part("fist",.25*a+cast*.28,-7*cast,-14*s-16*cast);
-      spark(c,178,184,9+cast*13,color);
-      if(cast>.08)rune(c,257,180-58*cast,45+51*cast,t*3.5,"#ffe07d");
+    case 10: // Ossuary Rex: regal bone-armor stride, golden chest sigil & summoning rune.
+      walk(-8*cast,-.06*cast);
+      spark(c,150,122,9+cast*12,color);
+      if(cast>.08)rune(c,220,124-28*cast,45+48*cast,t*3.5,"#ffe07d");
       motes(c,t,color,9);
       break;
-    case 11: // Malachar braces to cast, then lunges once wounded.
-      heat(c,135,171,65+22*cast,195+47*cast,t*2.1,"#ff2711",-42);
-      part("joints");
-      part("far",-.27+.35*a,18*a,-22*right);
-      part("claw",.24*a-.38*cast,8*a,-14*s-14*cast);
-      part("body");
-      part("leg",-.36*a,2*a,-26*left);
-      part("fist",.19*a+.24*cast,-17*a,12*s-19*cast);
+    case 11: // Malachar: sovereign warlord stride, hellfire backdrop & rage frenzy glow.
+      heat(c,148,176,65+22*cast,190+45*cast,t*2.1,"#ff2711",-40);
+      walk(-8*cast,-.05*cast);
       motes(c,t*(frenzy?2.5:1.7),color,frenzy?15:8);
-      if(cast>.05||frenzy)glow(c,221,73,65+25*cast,color);
+      if(cast>.05||frenzy)glow(c,176,82,68+24*cast,color);
       break;
     case 12: // Broodmother: pulsing crimson egg sacs & scuttling multi-leg walk.
       glow(c,128,125,84+16*wave,"#ff2a3c");
