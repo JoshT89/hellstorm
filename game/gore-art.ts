@@ -4,12 +4,12 @@ import { oval, type Brush as C } from "./ink";
 
 type Layers = readonly (readonly [string, string])[];
 
-const ink = "#14050c";
-const ivory = "#edd6ad";
-const bone = "#9d6e48";
-const dark = "#46040d";
-const red = "#a80d1c";
-const pink = "#e85443";
+const ink = "#120408";
+const ivory = "#d4c09c";
+const bone = "#8a6d4e";
+const dark = "#36030a";
+const red = "#860b16";
+const pink = "#b0363a";
 
 // Each cutout occupies a square from -32 to +32, centred on its spin axis.
 const cutouts = {
@@ -135,7 +135,7 @@ const cutouts = {
   ],
   guts: [
     [dark, "M-24 -6C-26 -19 -11 -25 -2 -14C7 -26 24 -21 24 -6C25 5 18 12 15 19C12 27 -2 24 -6 17C-13 26 -26 19 -24 6Z"],
-    ["#d14b5b", "M-20 -6C-21 -15 -10 -19 -3 -10C5 -19 19 -16 19 -6C19 2 12 6 9 13C6 19 -4 17 -6 11C-12 18 -21 13 -20 3Z"],
+    ["#8f2930", "M-20 -6C-21 -15 -10 -19 -3 -10C5 -19 19 -16 19 -6C19 2 12 6 9 13C6 19 -4 17 -6 11C-12 18 -21 13 -20 3Z"],
     [red, "M-15 -4C-12 -10 -4 -6 -2 1C1 -9 11 -11 13 -3C14 3 7 8 2 12C-4 9 -10 11 -15 4Z"],
     [pink, "M-16 -10Q-9 -16 -3 -9Z M4 -11Q11 -15 15 -8Z M-12 6Q-5 12 2 6Z"],
     [ink, "M-13 -3L-4 1 3 -5 10 2 M-7 9L2 14"],
@@ -148,13 +148,13 @@ const cutouts = {
   ],
   brain: [
     [dark, "M-22 2C-25 -13 -12 -24 2 -22C16 -24 26 -11 23 3C22 15 11 22 0 18C-12 22 -22 14 -22 2Z"],
-    ["#d46a7c", "M-18 1C-20 -11 -9 -19 1 -17C12 -19 21 -9 18 2C17 11 8 16 0 13C-9 16 -17 10 -18 1Z"],
+    ["#993d47", "M-18 1C-20 -11 -9 -19 1 -17C12 -19 21 -9 18 2C17 11 8 16 0 13C-9 16 -17 10 -18 1Z"],
     [pink, "M-13 -9Q-6 -15 -1 -8Q-6 -2 -13 -9Z M4 -10Q12 -14 14 -6Q8 -2 4 -10Z M-10 4Q-4 10 3 4Q-3 -1 -10 4Z"],
     [red, "M-2 -15L0 14 M-14 -3Q-6 1 -1 -5 M4 -3Q11 2 16 -4"],
   ],
   liver: [
     [dark, "M-25 4C-24 -12 -10 -22 8 -18C22 -14 27 0 21 12C15 22 0 18 -8 12C-16 18 -25 14 -25 4Z"],
-    ["#6e0a1a", "M-20 3C-19 -9 -8 -17 7 -14C17 -11 21 -1 16 8C11 16 0 13 -7 8C-14 13 -20 10 -20 3Z"],
+    ["#520812", "M-20 3C-19 -9 -8 -17 7 -14C17 -11 21 -1 16 8C11 16 0 13 -7 8C-14 13 -20 10 -20 3Z"],
     [red, "M-14 -6Q-3 -14 10 -9Q1 0 -14 -6Z"],
     [pink, "M-10 -8Q-2 -12 5 -8Z"],
     [ink, "M-3 -1L4 6 M8 -6L14 1"],
@@ -177,12 +177,12 @@ export type Part = keyof typeof cutouts;
 export type Fluid = "blood" | "bile" | "void" | "soul" | "magma" | "gold";
 export type Mark = Part | "pool0" | "pool1" | "pool2" | "splatter" | "drop" | "splash" | "shadow";
 export const fluidColors = {
-  blood: ["#1d0208", "#4d030d", "#960816", "#df1424", "#ff7a66"],
-  bile:  ["#0e1705", "#293c04", "#5d8505", "#b2e816", "#efff9e"],
-  void:  ["#190529", "#460a6b", "#8a18cc", "#d84dff", "#f7c2ff"],
-  soul:  ["#051228", "#044668", "#02759e", "#1ad4ff", "#c4fff6"],
-  magma: ["#24070b", "#64070d", "#bc1807", "#ff530e", "#ffcf4a"],
-  gold:  ["#211404", "#5e3608", "#b8740e", "#f7bc28", "#fff3a6"],
+  blood: ["#140104", "#3b0309", "#6e0711", "#a40e1a", "#d94e50"],
+  bile:  ["#0c1204", "#223104", "#496907", "#84b812", "#c8e660"],
+  void:  ["#12031f", "#330852", "#68149e", "#a938e6", "#dda0ff"],
+  soul:  ["#041022", "#063a59", "#086b94", "#1fb8de", "#9beeff"],
+  magma: ["#1d0507", "#520909", "#9e1c08", "#e64e10", "#ffbb42"],
+  gold:  ["#1c1104", "#4c2c07", "#945b0e", "#d89b22", "#f6dc84"],
 } as const;
 const colours = fluidColors;
 
@@ -211,19 +211,20 @@ function puddle(c:C, fluid:Fluid, seed:number) {
   const jets = Array.from({length:11}, (_,i)=>({
     angle:(i+random()*1.46)*Math.PI*2/11, length:55+random()**1.5*59, width:2.8+random()**2*12,
   }));
-  for(const [size, colour] of [[1,rim],[.94,dark],[.82,body],[.65,light]] as const) {
+  for(const [size, colour, alpha] of [[1.04,rim,.42],[.95,dark,.82],[.82,body,.94],[.62,light,.78]] as const) {
     c.save();
-    c.translate(-5*(1-size),(1-size)*-28);
+    c.globalAlpha*=alpha;
+    c.translate(-4*(1-size),(1-size)*-24);
     c.scale(size,size);
     for(const jet of jets) {
       const {angle,length,width} = jet;
       c.save();
       c.rotate(angle);
       c.beginPath();
-      c.moveTo(19,-width*2.8);
-      c.quadraticCurveTo(27,-width*.3,length,-width*.55);
-      c.quadraticCurveTo(length+width*1.6,0,length,width*.65);
-      c.quadraticCurveTo(34,width*.1,20,width*2.6);
+      c.moveTo(16,-width*2.2);
+      c.quadraticCurveTo(28,-width*.25,length,-width*.4);
+      c.quadraticCurveTo(length+width*1.4,0,length,width*.45);
+      c.quadraticCurveTo(32,width*.15,18,width*2.0);
       c.fillStyle=colour;
       c.fill();
       c.restore();
@@ -231,7 +232,7 @@ function puddle(c:C, fluid:Fluid, seed:number) {
     c.beginPath();
     for(let j=0;j<points.length;j++) {
       const a = points[j], b = points[(j+1)%points.length];
-      const r = j%3===0?.48:.68;
+      const r = j%3===0?.46:.64;
       if(j===0)c.moveTo(a.x,a.y);
       c.quadraticCurveTo((a.x+b.x)*r,(a.y+b.y)*r,b.x,b.y);
     }
@@ -239,22 +240,32 @@ function puddle(c:C, fluid:Fluid, seed:number) {
     c.fill();
     c.restore();
   }
-  for(let i=0;i<54;i++) {
-    const a = random()*Math.PI*2, d = 38+random()*80;
-    const w = 1+random()**2*6.2;
+  // Fine radial mist pinpricks & peripheral splatter droplets (zero cartoon borders).
+  for(let i=0;i<72;i++) {
+    const a = random()*Math.PI*2, d = 34+random()*86;
+    const w = .8+random()**2.2*4.8;
     const x = Math.cos(a)*d, y = Math.sin(a)*d;
-    oval(c,x,y,w*1.65,w,rim,a);
-    oval(c,x,y-w*.15,w*1.25,w*.7,light,a);
+    c.save();
+    c.globalAlpha=.45+random()*.45;
+    oval(c,x,y,w*1.75,w*.78,i%3===0?rim:dark,a);
+    if(w>2.1)oval(c,x,y-w*.1,w*1.1,w*.48,body,a);
+    c.restore();
   }
-  // Oblique currents and sharp white-hot reflections break up the flat centre.
-  for(let i=0;i<23;i++) {
-    const a = random()*Math.PI*2, d = random()*39;
-    const x = Math.cos(a)*d, y = Math.sin(a)*d-3;
-    const w = 3+random()*17, h = 1+random()*7;
-    oval(c,x,y,w,h,i%3===0?dark:body,-.34+random()*.45);
-    if(i%4===2)oval(c,x-w*.3,y-h*.7,w*.5,h*.28,light,-.21);
+  // Dark coagulated clot veins inside the wet pool.
+  for(let i=0;i<24;i++) {
+    const a = random()*Math.PI*2, d = random()*38;
+    const x = Math.cos(a)*d, y = Math.sin(a)*d-2;
+    const w = 3+random()*16, h = .9+random()*6;
+    c.save();
+    c.globalAlpha=.38+random()*.35;
+    oval(c,x,y,w,h,i%2===0?rim:dark,-.34+random()*.5);
+    c.restore();
   }
-  shape(c,"M-39 -13Q-33 -28 -15 -31L-22 -27 -11 -28 -21 -25Z M-5 -24L5 -30 12 -27Z M17 -15Q23 -23 31 -18Z M-13 8L7 5 -2 10Z M9 24L28 19 20 24Z",shine);
+  // Delicate thin wet-surface specular streaks (no chunky salmon crescents).
+  c.save();
+  c.globalAlpha=.32;
+  shape(c,"M-36 -12Q-28 -24 -14 -26L-20 -23 -12 -24Z M-4 -20L6 -25 11 -22Z M16 -12Q22 -18 28 -15Z M-10 9L8 6 0 9Z M11 21L26 18 19 21Z",shine);
+  c.restore();
 }
 
 function stamp(c:C, mark:Mark, fluid:Fluid) {
@@ -262,29 +273,66 @@ function stamp(c:C, mark:Mark, fluid:Fluid) {
   if (mark==="pool0" || mark==="pool1" || mark==="pool2") {
     puddle(c,fluid,[2089,991,4417][Number(mark.at(-1))]);
   } else if (mark==="shadow") {
-    oval(c,0,0,30,27,"#230b15aa");
+    oval(c,0,0,30,27,"#16070d99");
   } else if (mark==="drop") {
-    shape(c,"M-31 0Q-12 -8 -3 -17C13 -34 29 -17 29 0C29 19 15 27 1 21Q-14 9 -31 0Z",shade,3);
-    shape(c,"M-23 -1L1 -17Q22 -25 26 -3Q24 11 8 11Z",light);
-    shape(c,"M1 -9Q10 -22 19 -12L12 -12 6 -7Z",shine);
+    // Organic borderless arterial streak + trailing micro-droplets.
+    c.save();
+    c.globalAlpha=.88;
+    shape(c,"M-30 0Q-14 -4 -2 -9C12 -14 27 -9 28 0C27 9 11 13 -3 8Q-15 4 -30 0Z",shade);
+    c.globalAlpha=.92;
+    shape(c,"M-16 0L2 -7Q20 -10 24 0Q18 7 2 5Z",body);
+    c.globalAlpha=.72;
+    oval(c,12,-2,7,2.4,light,-.12);
+    c.globalAlpha=.42;
+    oval(c,15,-3.2,4.2,1.1,shine,-.12);
+    oval(c,-21,2,3.4,1.3,shade,.08);
+    oval(c,-26,-2,2.1,1,body,-.15);
+    c.restore();
   } else if (mark==="splash") {
-    shape(c,"M-31 4C-22 2 -15 -3 -9 -10L-18 -9C-8 -12 2 -25 15 -18Q13 -23 21 -23L18 -16Q30 -14 29 -1Q28 11 15 8L20 13 10 11Q8 21 -15 23Q-3 18 -12 14Q-1 15 0 10Q-7 4 -31 4Z",shade,3);
-    shape(c,"M-24 3Q-6 1 -7 -5L-10 -6Q-2 -7 5 -14C18 -22 35 -4 22 3L12 0 14 6 4 5 -2 12 -2 4Z",light);
-    shape(c,"M0 -5Q9 -20 21 -10L12 -10 6 -7 9 -7Z",shine);
-  } else if(mark==="splatter") {
-    oval(c,0,0,17,13,rim);
-    oval(c,-1,-2,15,9,light);
-    for(let i=0;i<18;i++){
-      const a = i*2.4, d = 9+i*1.28;
-      const w = 3+(i%4.5);
-      oval(c,Math.cos(a)*d,Math.sin(a)*d,w*1.15,w*.6,shade,a);
-      oval(c,Math.cos(a)*d,Math.sin(a)*d-.5,w*.88,w*.5,i%2?body:light,a);
+    // Ragged asymmetric cluster of fine streaming tendrils & atomized mist specks (NO thick cartoon outline).
+    c.save();
+    const tendrils:readonly [number,number,number,number][]=[
+      [-26,2,28,4.6],[-14,-6,22,3.4],[-10,7,20,3.2],[-4,-15,15,2.6],[-2,14,14,2.4],[4,-21,11,1.8],[6,19,10,1.6]
+    ];
+    for(const [tx,ty,len,w] of tendrils){
+      c.globalAlpha=.68;
+      c.fillStyle=shade;
+      c.beginPath();c.moveTo(-22,0);c.quadraticCurveTo(tx*.2,ty*1.1,tx+len,ty);c.quadraticCurveTo(tx*.1,ty*.4+w,-22,w*.45);c.closePath();c.fill();
+      c.globalAlpha=.84;
+      c.fillStyle=body;
+      c.beginPath();c.moveTo(-12,0);c.quadraticCurveTo(tx*.3,ty*.9,tx+len*.86,ty*.92);c.quadraticCurveTo(tx*.2,ty*.35+w*.55,-12,w*.28);c.closePath();c.fill();
     }
-    oval(c,-3,-6,5.8,2.1,shine,-.1);
-    oval(c,5,3,3.5,1.4,shine,.25);
+    // Fine spray pinpricks peeling off the tendril tips.
+    for(let i=0;i<14;i++){
+      const a=(i*1.9)-1.6, d=14+(i%5)*3.4;
+      const rx=1.2+(i%3)*.85;
+      c.globalAlpha=.42+(i%4)*.14;
+      oval(c,Math.cos(a)*d+4,Math.sin(a)*d*.78,rx*1.4,rx*.7,i%2?light:shade,a);
+    }
+    c.globalAlpha=.38;
+    oval(c,8,-4,6,1.6,shine,-.22);
+    c.restore();
+  } else if(mark==="splatter") {
+    // Organic asymmetric capillary spatter with directional spray needles (zero cartoon ring).
+    c.save();
+    c.globalAlpha=.55;
+    oval(c,0,0,15,10,rim);
+    c.globalAlpha=.84;
+    oval(c,-1,-1,12,7.2,shade);
+    c.globalAlpha=.72;
+    oval(c,1,-2,8,4.6,body,.18);
+    for(let i=0;i<24;i++){
+      const a = i*2.399, d = 7+(i%6)*3.6;
+      const w = 1+(i%4)*.95;
+      c.globalAlpha=.48+(i%3)*.18;
+      oval(c,Math.cos(a)*d,Math.sin(a)*d*.82,w*1.75,w*.52,i%3===0?rim:i%2?body:shade,a);
+    }
+    c.globalAlpha=.35;
+    oval(c,-2,-3.5,4.2,1.2,shine,-.15);
+    c.restore();
   } else {
     const layers:Layers = cutouts[mark];
-    for(let i=0;i<layers.length;i++)shape(c,layers[i][1],layers[i][0],i===0?5:0);
+    for(let i=0;i<layers.length;i++)shape(c,layers[i][1],layers[i][0],i===0?2.2:0);
   }
 }
 
@@ -334,5 +382,38 @@ export function blit(c:C, t:Tile, x:number, y:number, w:number, h:number, angle:
   c.translate(x,y);
   c.rotate(angle);
   c.drawImage(sheet,t.x,t.y,t.size,t.size,-w/2,-h/2,w,h);
+  c.restore();
+}
+
+// Pre-baked soft radial fluid-mist cookie cache (zero per-frame gradient allocations).
+const mistCache = new Map<Fluid, HTMLCanvasElement>();
+export function mist(c:C, fluid:Fluid, x:number, y:number, r:number, alpha=1) {
+  if (r <= 0 || alpha <= 0) return;
+  const [, shade, body, light] = colours[fluid];
+  if (typeof document === "undefined") {
+    c.save();
+    c.globalAlpha *= alpha * 0.45;
+    oval(c, x, y, r, r * 0.78, body);
+    c.restore();
+    return;
+  }
+  let img = mistCache.get(fluid);
+  if (!img) {
+    img = document.createElement("canvas");
+    img.width = img.height = 128;
+    img.addEventListener?.("contextrestored", () => mistCache.delete(fluid));
+    const b = img.getContext("2d")!;
+    const g = b.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, shade + "e0");
+    g.addColorStop(0.32, body + "b5");
+    g.addColorStop(0.68, light + "40");
+    g.addColorStop(1, light + "00");
+    b.fillStyle = g;
+    b.fillRect(0, 0, 128, 128);
+    mistCache.set(fluid, img);
+  }
+  c.save();
+  c.globalAlpha *= alpha;
+  c.drawImage(img, x - r, y - r * 0.84, r * 2, r * 1.68);
   c.restore();
 }

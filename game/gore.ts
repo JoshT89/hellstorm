@@ -1,6 +1,6 @@
 import { foes, isAir, isBoss, W } from "./data";
-import { blit, fluidColors, tile, type Fluid, type Mark, type Part } from "./gore-art";
-import { arc, clamp, ease, oval, TAU, type Brush as C } from "./ink";
+import { blit, fluidColors, mist, tile, type Fluid, type Mark, type Part } from "./gore-art";
+import { clamp, ease, noise, streak, TAU, type Brush as C } from "./ink";
 
 type Decal = {
   mark:Mark; fluid:Fluid; x:number; y:number; w:number; h:number; angle:number;
@@ -158,13 +158,13 @@ export class Gore {
       if((x<55&&Math.cos(a)<-.45)||(x>W-55&&Math.cos(a)>.45))a=Math.PI-a;
       const speed=(195+this.random()*320)*units*(blast?1.35:1);
       const lift=(this.random()*490+85)*units;
-      const thickness=(19+this.random()*17)*units;
+      const thickness=(14+this.random()*12)*units;
       const wave=boss?(i>=24?.22:i>=12?.11:0):0;
       this.fragment(x,y,height,a,speed,lift,"splash",f,thickness,time+wave);
       for(let j=1;j<=(boss?4:busy?1:2);j++){
         this.fragment(x,y,height,a+this.random()*.45-.225,
           speed*(.52+this.random()*.86),lift*(.45+this.random()*.84),
-          "drop",f,thickness*(.25+this.random()*.42),time+wave+.022*j);
+          "drop",f,thickness*(.22+this.random()*.36),time+wave+.022*j);
       }
     }
     const bits=remains[kind].slice();
@@ -174,7 +174,7 @@ export class Gore {
       const a=dir+TAU*(i+this.random()*.72)/pieces;
       const index=i===0?0:Math.floor(this.random()*bits.length);
       const part=weapon===1&&i%4===3?"ice":bits.splice(index,1)[0]??extraParts[i%extraParts.length];
-      const w=(i===0?58:30+this.random()*24)*units;
+      const w=(i===0?46:24+this.random()*18)*units;
       const speed=(125+this.random()*230)*(blast?1.45:1);
       const dx=Math.cos(a)*size*.18;
       const dz=Math.sin(a)*size*.15;
@@ -256,29 +256,38 @@ export class Gore {
   }
 
   drawAir(c:C,time:number){
-    // Pressurized demonic death-mist explosions & radial blood rings.
+    // Organic pressurized blood-mist clouds & fine radial arterial spray filaments.
     if(this.bursts.length){
       let liveB=0;
       c.save();
+      c.lineCap="round";
       for(const b of this.bursts){
         const t=time-b.start;
         if(t>=b.dur)continue;
         this.bursts[liveB++]=b;
         if(t<0)continue;
         const u=t/b.dur, inv=1-u;
-        const [rim,shade,body,light,shine]=fluidColors[b.fluid];
-        const rad=b.r*ease(u*1.35);
-        c.globalAlpha=inv*.78;
-        arc(c,b.x,b.y,rad,light,9*inv,0,TAU,.78);
-        arc(c,b.x,b.y,rad*.82,shine,4*inv,0,TAU,.78);
-        c.globalAlpha=inv*.52;
-        for(let i=0;i<6;i++){
-          const a=b.seed*.4+i*TAU/6+u*.35;
-          const dist=rad*(.32+.3*u);
-          const mr=b.r*(.26+.2*u);
-          oval(c,b.x+Math.cos(a)*dist,b.y+Math.sin(a)*dist*.72,mr,mr*.76,i%2?shade:body,a);
+        const [,shade,body,light]=fluidColors[b.fluid];
+        const rad=b.r*ease(u*1.3);
+        // Core atmospheric aerosol haze + drifting peripheral mist puffs.
+        mist(c,b.fluid,b.x,b.y,b.r*(.52+.55*ease(u)),inv*.62);
+        for(let i=0;i<5;i++){
+          const a=b.seed*.31+i*TAU/5+(noise(b.seed+i)-.5)*.45;
+          const dist=rad*(.28+.32*noise(b.seed+i*7));
+          mist(c,b.fluid,b.x+Math.cos(a)*dist,b.y+Math.sin(a)*dist*.66,b.r*(.32+.28*u),inv*.48);
         }
-        oval(c,b.x,b.y,b.r*.28*inv,b.r*.22*inv,rim);
+        // Fine irregular arterial spray filaments shooting explosively outward.
+        const rays=14;
+        for(let i=0;i<rays;i++){
+          const a=b.seed*.7+i*TAU/rays+(noise(b.seed+i*13)-.5)*.38;
+          const speed=.58+.62*noise(b.seed+i*29);
+          const head=rad*speed*1.08;
+          const tail=Math.max(4,head-b.r*(.26+.28*inv)*speed);
+          const x0=b.x+Math.cos(a)*tail,y0=b.y+Math.sin(a)*tail*.78;
+          const x1=b.x+Math.cos(a)*head,y1=b.y+Math.sin(a)*head*.78;
+          c.globalAlpha=inv*(.52+.38*noise(b.seed+i*3));
+          streak(c,x0,y0,x1,y1,i%3===0?light:i%2?body:shade,(1.2+2.4*noise(b.seed+i*11))*inv+.4);
+        }
       }
       this.bursts.length=liveB;
       c.restore();

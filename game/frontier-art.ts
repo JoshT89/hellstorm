@@ -410,18 +410,105 @@ export class FrontierArt {
       if(active){
         const radius=trapRadius(id),fade=Math.min(1,active*5);
         c.globalAlpha=fade;
-        glow(c,x,y,radius,ink,.36);
-        arc(c,x,y,radius,ink,3);
         if(id===SNARE){
+          // Volumetric electromagnetic Tesla cage & tractor vortex.
+          const sy=.66,topY=y-112;
+          glow(c,x,y,radius*1.08,'#28d7ff',.48,.68);
+          oval(c,x,y,radius,radius*sy,'rgba(8,34,62,0.44)');
+          // Ground anchor rings and rotating inner targeting reticle.
+          arc(c,x,y,radius,'#48ebff',3.2,0,TAU,sy);
+          c.save();c.setLineDash([12,10]);c.lineDashOffset=-t*42;
+          arc(c,x,y,radius*.74,'#8ef6ff99',2.2,0,TAU,sy);
+          c.restore();
+          // Six perimeter pylon coordinates.
+          const pylons:{bx:number,by:number,ty:number}[]=[];
           for(let j=0;j<6;j++){
-            const a=j*TAU/6+t*.65,px=x+cos(a)*radius,py=y+sin(a)*radius;
-            streak(c,px,py,px,py-78,'#4dedff77',4);
-            lightning(c,x,y-18,px,py-78,i+j+Math.floor(t*16),3,'#52eeff');
+            const a=j*TAU/6+t*.55;
+            const bx=x+cos(a)*radius,by=y+sin(a)*radius*sy;
+            pylons.push({bx,by,ty:by-112});
           }
-          arc(c,x,y-78,radius,'#b6ffff',4,t*4,TAU*.86);
-          for(const e of r.enemies)if(isAir(e.kind)&&Math.hypot(e.x-x,e.y-y)<radius)
-            lightning(c,x,y-14,e.x,e.y-56,Math.floor(t*20)+e.id,6,'#bbffff');
+          // Glowing ground hex coil spokes.
+          for(let j=0;j<6;j++){
+            const p0=pylons[j],p1=pylons[(j+1)%6];
+            streak(c,x,y,p0.bx,p0.by,'#38d8ff66',2.5);
+            streak(c,p0.bx,p0.by,p1.bx,p1.by,'#7cf6ff88',2);
+          }
+          // Six translucent vertical energy-wall facets with diagonal laser cross-hatching.
+          for(let j=0;j<6;j++){
+            const p0=pylons[j],p1=pylons[(j+1)%6];
+            const wallG=c.createLinearGradient(0,p0.by,0,p0.ty);
+            wallG.addColorStop(0,'rgba(40,215,255,0.22)');
+            wallG.addColorStop(.5,'rgba(40,215,255,0.08)');
+            wallG.addColorStop(1,'rgba(150,248,255,0.26)');
+            c.fillStyle=wallG;
+            c.beginPath();
+            c.moveTo(p0.bx,p0.by);c.lineTo(p1.bx,p1.by);
+            c.lineTo(p1.bx,p1.ty);c.lineTo(p0.bx,p0.ty);
+            c.closePath();c.fill();
+            streak(c,p0.bx,p0.by,p1.bx,p1.ty,'rgba(110,245,255,0.24)',1.2);
+            streak(c,p1.bx,p1.by,p0.bx,p0.ty,'rgba(110,245,255,0.24)',1.2);
+          }
+          // Pylon beams, base anchors, and crackling upper containment chain lightning.
+          const hash=Math.floor(t*18);
+          for(let j=0;j<6;j++){
+            const p0=pylons[j],p1=pylons[(j+1)%6];
+            streak(c,p0.bx,p0.by,p0.bx,p0.ty,'rgba(40,215,255,0.42)',9);
+            streak(c,p0.bx,p0.by,p0.bx,p0.ty,'#7ef6ff',3);
+            streak(c,p0.bx,p0.by,p0.bx,p0.ty,'#efffff',1.2);
+            oval(c,p0.bx,p0.by,5.5,3.5,'#b8ffff');
+            glow(c,p0.bx,p0.ty,18,'#48ebff',.82);
+            oval(c,p0.bx,p0.ty,4.5,4.5,'#f0ffff');
+            if(j%2===hash%2){
+              lightning(c,x,y-38,p0.bx,p0.ty,i*17+j+hash,2.6,'#4ceeff');
+            }
+            if((j+hash)%2===0){
+              // Tight jagged containment arc along the upper hexagonal rim.
+              const mx=(p0.bx+p1.bx)/2,my=(p0.ty+p1.ty)/2;
+              const jx=(noise(i*37+j+hash)-.5)*14,jy=(noise(i*71+j+hash)-.5)*14;
+              c.save();c.lineJoin='round';c.lineCap='round';
+              c.beginPath();c.moveTo(p0.bx,p0.ty);c.lineTo(mx+jx,my+jy);c.lineTo(p1.bx,p1.ty);
+              c.strokeStyle='#48ebff55';c.lineWidth=7;c.stroke();
+              c.strokeStyle='#7cf6ff';c.lineWidth=2.6;c.stroke();
+              c.strokeStyle='#f0ffff';c.lineWidth=1.1;c.stroke();
+              c.restore();
+            }
+            // Mid-height horizontal containment band connecting the 6 pylons.
+            streak(c,p0.bx,(p0.by+p0.ty)/2,p1.bx,(p1.by+p1.ty)/2,'rgba(110,248,255,0.28)',1.6);
+          }
+          // Double counter-rotating holographic lock-on ring at top of cage.
+          glow(c,x,topY,radius*.95,'#38e0ff',.22,.66);
+          arc(c,x,topY,radius,'#aef9ff',4,t*3.2,TAU*.84,sy);
+          arc(c,x,topY,radius*.84,'#2ed2ff',2.6,-t*4.5,TAU*.72,sy);
+          c.save();c.setLineDash([7,9]);c.lineDashOffset=t*38;
+          arc(c,x,topY,radius*.58,'#d8ffffbb',2,0,TAU,sy);
+          c.restore();
+          // Suspended spinning tractor core & gyro arcs.
+          glow(c,x,y-38,52,'#3ce8ff',.75);
+          cell(c,Cell.Singularity,x,y-38,56,t*4,.78);
+          cell(c,Cell.Plasma,x,y-38,44,-t*5,.82);
+          arc(c,x,y-38,32,'#8cf8ff',2.2,t*3.4,TAU*.78,.45,t*1.2);
+          arc(c,x,y-38,26,'#e8ffff',1.8,-t*4.2,TAU*.68,.45,-t*.9);
+          for(let j=0;j<8;j++){
+            const u=(t*1.45+j*.17+i*.11)%1;
+            const a=j*2.4+t*2.2,rr=14+(1-u)*radius*.62;
+            const sx=x+cos(a)*rr,syP=y-u*112+sin(a)*rr*.4;
+            oval(c,sx,syP,2.1*(1-u*.4),3.8*(1-u*.4),j%2?'#e8ffff':'#4ceeff');
+          }
+          // Dual braided tractor bolts & stasis snare ring on each airborne target inside radius.
+          for(const e of r.enemies){
+            if(e.hp>0&&isAir(e.kind)&&Math.hypot(e.x-x,e.y-y)<radius){
+              const ey=e.y-52;
+              lightning(c,x,y-38,e.x,ey,hash+e.id*7,4.2,'#48e8ff');
+              lightning(c,x,y-38,e.x,ey,hash+e.id*13+99,2.4,'#e8ffff');
+              glow(c,e.x,ey,42,'#4ceeff',.72);
+              arc(c,e.x,ey,34,'#9ef8ff',3.2,t*5,TAU*.84,.58,.35);
+              arc(c,e.x,ey,26,'#e8ffff',2,-t*6,TAU*.76,.58,-.45);
+              cell(c,Cell.Sparks,e.x,ey,58,t*8,.9);
+            }
+          }
         }else if(id===SAW){
+          glow(c,x,y,radius,ink,.36);
+          arc(c,x,y,radius,ink,3);
           cell(c,Cell.Blade,x,y-7,2*radius,t*14,1,.8);
           oval(c,x,y-7,27,22,'#211a1c');
           glow(c,x,y-7,39,'#ff2615',.92);
@@ -431,26 +518,187 @@ export class FrontierArt {
             shower(c,px,py,t%.24,i+j,'#ffb347',5,260,a+1.57,1.1);
           }
         }else if(id===CHRONO){
-          // Iridescent teal-gold temporal stasis dome with counter-rotating hourglass arcs.
-          oval(c,x,y,radius,radius*.66,'#18706e44');
-          arc(c,x,y,radius,'#48f2d8',4,t*1.6,TAU*.82,.66);
-          arc(c,x,y,radius*.72,'#ffd86b',3,-t*2.4,TAU*.72,.66);
-          arc(c,x,y,radius*.45,'#c6fff8',2.5,t*3.8,TAU*.58,.66);
-          for(let j=0;j<6;j++){
-            const a=j*TAU/6-t*1.2;
-            gleam(c,x+cos(a)*radius*.65,y+sin(a)*radius*.42-18*sin(t*4+j),12,'#d4fff6',a);
+          // 3D temporal stasis dome & counter-rotating clockwork astrolabe.
+          const sy=.66,domeH=radius*.72;
+          glow(c,x,y,radius*1.12,'#1ee8d4',.42,.68);
+          glow(c,x,y,radius*.52,'#ffd86b',.3,.68);
+          oval(c,x,y,radius,radius*sy,'rgba(8,46,56,0.52)');
+          // Expanding iridescent time-ripple rings.
+          for(let j=0;j<2;j++){
+            const u=(t*.62+j*.5)%1;
+            arc(c,x,y,radius*(.22+u*.78),j?'#ffd86b':'#4ef8e0',2.8*(1-u),0,TAU,sy);
+          }
+          // Counter-rotating brass-gold clockwork astrolabe floor ring with 12 hour ticks.
+          arc(c,x,y,radius,'#48f2d8',4,t*1.2,TAU*.86,sy);
+          arc(c,x,y,radius*.82,'#ffd86b',2.6,-t*1.4,TAU,sy);
+          for(let j=0;j<12;j++){
+            const a=j*TAU/12-t*.45,major=j%3===0;
+            const r0=radius*(major?.68:.74),r1=radius*.82;
+            streak(c,x+cos(a)*r0,y+sin(a)*r0*sy,x+cos(a)*r1,y+sin(a)*r1*sy,major?'#fff3b8':'#ffd86bcc',major?3:1.8);
+          }
+          // Sweeping golden clock hands (slow forward hour hand + backward ticking minute hand).
+          const hrA=t*.9-PI/2,minA=-Math.floor(t*4)*(TAU/24)-PI/2;
+          streak(c,x,y,x+cos(hrA)*radius*.48,y+sin(hrA)*radius*.48*sy,'#ffe28a',4.2);
+          streak(c,x,y,x+cos(minA)*radius*.68,y+sin(minA)*radius*.68*sy,'#88fff0',2.6);
+          oval(c,x+cos(minA)*radius*.68,y+sin(minA)*radius*.68*sy,3.2,2.4,'#fffbe0');
+          oval(c,x,y,6,4.2,'#ffd86b');
+          // 3D hemispherical translucent stasis dome canopy.
+          const peak=domeH*1.42,ctrl=peak*1.32;
+          const domeG=c.createRadialGradient(x-radius*.24,y-peak*.58,radius*.06,x,y-peak*.18,radius*1.16);
+          domeG.addColorStop(0,'rgba(210,255,250,0.34)');
+          domeG.addColorStop(.48,'rgba(38,210,196,0.16)');
+          domeG.addColorStop(.84,'rgba(255,212,102,0.18)');
+          domeG.addColorStop(1,'rgba(72,242,216,0.38)');
+          c.fillStyle=domeG;
+          c.beginPath();
+          c.ellipse(x,y,radius,radius*sy,0,0,PI);
+          c.bezierCurveTo(x-radius,y-ctrl,x+radius,y-ctrl,x+radius,y);
+          c.closePath();c.fill();
+          // Latitude stasis rings & longitude meridian arches curving over the hemisphere.
+          arc(c,x,y-peak*.36,radius*.93,'rgba(140,255,242,0.36)',1.8,0,TAU,sy*.72);
+          arc(c,x,y-peak*.68,radius*.7,'rgba(255,224,132,0.42)',1.8,0,TAU,sy*.62);
+          c.save();c.strokeStyle='rgba(120,255,240,0.3)';c.lineWidth=1.6;
+          for(let j=0;j<4;j++){
+            const mx=radius*cos(j*PI/4+t*.32);
+            c.beginPath();
+            c.moveTo(x+mx,y);
+            c.bezierCurveTo(x+mx,y-ctrl*.92,x+mx*.2,y-peak,x,y-peak);
+            c.bezierCurveTo(x-mx*.2,y-peak,x-mx,y-ctrl*.92,x-mx,y);
+            c.stroke();
+          }
+          c.restore();
+          // Crisp dome specular rim & apex crown glint.
+          c.strokeStyle='#b4fff8d4';c.lineWidth=2.6;
+          c.beginPath();
+          c.moveTo(x-radius,y);
+          c.bezierCurveTo(x-radius,y-ctrl,x+radius,y-ctrl,x+radius,y);
+          c.stroke();
+          glow(c,x,y-peak,32,'#8efff4',.45);
+          gleam(c,x,y-peak,18+4*sin(t*5),'#eafffc',t*.6);
+          // Nested intersecting teal-gold gimbal arcs hovering above altar.
+          arc(c,x,y-46,radius*.5,'#ffd86b',2.3,t*2.4,TAU*.72,.5,.42);
+          arc(c,x,y-46,radius*.41,'#64fff0',2,-t*3.1,TAU*.66,.5,-.48);
+          // Floating holographic hourglass emblem at center.
+          const hgY=y-52+sin(t*3)*4;
+          glow(c,x,hgY,42,'#52fff0',.68);
+          c.save();c.translate(x,hgY);c.scale(1.28,1.28);
+          c.fillStyle='rgba(110,255,240,0.36)';c.strokeStyle='#ffd86b';c.lineWidth=2.1;
+          c.beginPath();c.moveTo(-11,-18);c.lineTo(11,-18);c.lineTo(0,0);c.closePath();c.fill();c.stroke();
+          c.beginPath();c.moveTo(-11,18);c.lineTo(11,18);c.lineTo(0,0);c.closePath();c.fill();c.stroke();
+          streak(c,-14,-19,14,-19,'#ffe898',3.4);
+          streak(c,-14,19,14,19,'#ffe898',3.4);
+          c.fillStyle='#ffe898';
+          c.beginPath();c.moveTo(-6,15);c.lineTo(6,15);c.lineTo(0,6);c.closePath();c.fill();
+          gleam(c,0,0,15+4*sin(t*8),'#ffffff',t*1.6);
+          c.restore();
+          // Reverse-time golden & aqua sand motes drifting upward toward the apex.
+          for(let j=0;j<14;j++){
+            const u=(t*.75+j*.13+i*.09)%1;
+            const a=j*2.39-t*1.8;
+            const rr=radius*.68*(1-u*.65);
+            const mx=x+cos(a)*rr,my=y-u*108+sin(a)*rr*.26;
+            const col=j%3===0?'#fff4be':j%2?'#ffd86b':'#8efff4';
+            if(j%3===0)gleam(c,mx,my,8*(1-u*.35),col,a);
+            else oval(c,mx,my,2.5*(1-u*.3),3.2*(1-u*.3),col);
+          }
+          // Orbiting teal-gold stasis diamond ring around each living demon inside radius.
+          for(const e of r.enemies){
+            if(e.hp>0&&Math.hypot(e.x-x,e.y-y)<radius){
+              const ey=e.y-22;
+              arc(c,e.x,ey+18,24,'#4ef8e0',2.2,t*3,TAU*.84,.58);
+              c.save();c.translate(e.x,ey);c.rotate(sin(t*2.4+e.id)*.16);
+              c.strokeStyle='#ffd86b';c.lineWidth=2.2;
+              c.beginPath();c.moveTo(0,-20);c.lineTo(18,0);c.lineTo(0,20);c.lineTo(-18,0);c.closePath();c.stroke();
+              c.restore();
+            }
           }
         }else if(id===PYRE){
-          // Towering white-gold consecrated fire pillar & rotating angelic sun-sigil!
-          hellSigil(c,radius*.85,t*1.4,'#ffe46b',.86);
-          streak(c,x,y+10,x,y-145,'#ffca4055',68);
-          streak(c,x,y+10,x,y-135,'#fff9d6aa',26);
-          for(let j=0;j<8;j++){
-            const u=(t*1.9+j*.19)%1;
-            const ex=x+sin(t*6+j*2.1)*38;
-            const ey=y-u*125;
-            oval(c,ex,ey,6*(1-u),10*(1-u),j%2?'#fff6b0':'#ffae28');
+          // Roaring consecrated hellfire vortex & celestial sun-altar.
+          const sy=.64,topY=y-172;
+          glow(c,x,y,radius*1.22,'#ff9a1c',.54,.66);
+          glow(c,x,y,radius*.68,'#fff4b8',.58,.66);
+          oval(c,x,y,radius*1.02,radius*sy,'rgba(44,14,4,0.52)');
+          // Outer rotating 12-spike solar corona sun-rays.
+          c.save();c.translate(x,y);c.scale(1,sy);c.rotate(t*.65);
+          for(let j=0;j<12;j++){
+            const a=j*TAU/12,inner=radius*.78,outer=radius*(j%2?1.08:1.22);
+            c.fillStyle=j%2?'rgba(255,174,38,0.52)':'rgba(255,238,130,0.72)';
+            c.beginPath();
+            c.moveTo(cos(a-.14)*inner,sin(a-.14)*inner);
+            c.lineTo(cos(a)*outer,sin(a)*outer);
+            c.lineTo(cos(a+.14)*inner,sin(a+.14)*inner);
+            c.closePath();c.fill();
           }
+          c.restore();
+          // Double-layered solar mandala over perimeter ember ring.
+          c.save();c.translate(x,y);
+          hellSigil(c,radius*.86,t*1.5,'#ffe46b',.92);
+          c.restore();
+          arc(c,x,y,radius,'#ffaa2c',3.6,0,TAU,sy);
+          arc(c,x,y,radius*.54,'#fff6c8',2.6,-t*2.8,TAU*.82,sy);
+          // Warm rising smoke wisps behind the solar pillar.
+          for(let j=0;j<3;j++){
+            const u=(t*.62+j*.33)%1;
+            cell(c,Cell.Smoke,x+sin(t*2.2+j*2)*24,y-18-u*152,48+u*44,u*1.4+j,sin(u*PI)*.22);
+          }
+          // Towering tapering celestial white-gold fire pillar (smoothly pointed spire).
+          const outerG=c.createLinearGradient(0,y+16,0,topY-16);
+          outerG.addColorStop(0,'rgba(255,190,42,0.82)');
+          outerG.addColorStop(.32,'rgba(255,140,22,0.52)');
+          outerG.addColorStop(.72,'rgba(255,222,96,0.3)');
+          outerG.addColorStop(1,'rgba(255,250,200,0)');
+          c.fillStyle=outerG;
+          c.beginPath();
+          c.moveTo(x-64,y+10);
+          c.quadraticCurveTo(x-42,y-76,x,topY-24);
+          c.quadraticCurveTo(x+42,y-76,x+64,y+10);
+          c.closePath();c.fill();
+          const coreG=c.createLinearGradient(0,y+12,0,topY);
+          coreG.addColorStop(0,'rgba(255,255,244,0.96)');
+          coreG.addColorStop(.48,'rgba(255,244,172,0.8)');
+          coreG.addColorStop(.82,'rgba(255,232,126,0.34)');
+          coreG.addColorStop(1,'rgba(255,252,216,0)');
+          c.fillStyle=coreG;
+          c.beginPath();
+          c.moveTo(x-28,y+10);
+          c.quadraticCurveTo(x-16,y-80,x,topY-8);
+          c.quadraticCurveTo(x+16,y-80,x+28,y+10);
+          c.closePath();c.fill();
+          // Helical vortex of 6 rising Flame & Boom tongues spiraling up the column.
+          for(let j=0;j<6;j++){
+            const u=(t*1.38+j/6)%1;
+            const a=u*TAU*1.4+j*(TAU/6)+t*3.2;
+            const spread=(1-u*.42)*42;
+            const fx=x+cos(a)*spread,fy=y-6-u*148+sin(a)*8;
+            const size=(58+28*sin(u*PI))*(1-u*.28);
+            cell(c,j%3===0?Cell.Boom:Cell.Flame,fx,fy,size,sin(t*4+j)*.45,sin(u*PI)*.88);
+          }
+          // Streaming golden-white upward ember ribbons.
+          for(let j=0;j<12;j++){
+            const u=(t*1.75+j*.19+i*.07)%1;
+            const a=j*1.9+u*4.2+t*2.6;
+            const rr=(18+noise(j*31)*36)*(1-u*.3);
+            const ex=x+cos(a)*rr,ey=y-u*162;
+            const col=j%2?'#fff9c8':'#ffb22e';
+            streak(c,ex,ey+14*(1-u*.4),ex+sin(a)*3,ey,col,3.4*(1-u*.5));
+            oval(c,ex,ey,2.6*(1-u*.5),4*(1-u*.5),col);
+          }
+          // Incandescent golden solar flare halo crowning the pillar.
+          glow(c,x,topY+24,96,'#ffca40',.7);
+          glow(c,x,topY+22,52,'#fffce0',.78);
+          cell(c,Cell.Flash,x,topY+22,74,t*2.4,.76);
+          gleam(c,x,topY+22,42+8*sin(t*12),'#fffce0',t*1.4);
+          // Purifying white-gold sear ring around every living demon inside radius.
+          for(const e of r.enemies){
+            if(e.hp>0&&Math.hypot(e.x-x,e.y-y)<radius){
+              const sr=26+5*sin(t*14+e.id);
+              glow(c,e.x,e.y+2,38,'#ffbc38',.45,.62);
+              arc(c,e.x,e.y+2,sr,'#fff29e',3.2,0,TAU,.58);
+            }
+          }
+        }else{
+          glow(c,x,y,radius,ink,.36);
+          arc(c,x,y,radius,ink,3);
         }
       }
       c.restore();

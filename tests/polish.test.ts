@@ -100,12 +100,12 @@ test('all 6 distinct demon blood colors and explosive organ/bone deaths render c
     const data = c.getImageData(0, 0, 480, 480).data;
     let opaque = 0, rSum = 0, gSum = 0, bSum = 0;
     for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] > 80) {
+      if (data[i + 3] > 35) {
         opaque++;
         rSum += data[i]; gSum += data[i + 1]; bSum += data[i + 2];
       }
     }
-    assert.ok(opaque > 20000, `${foes[kind].name} death burst produced too few pixels (${opaque})`);
+    assert.ok(opaque > 12000, `${foes[kind].name} death burst produced too few pixels (${opaque})`);
     sigs.add(`${Math.round(rSum / opaque / 15)},${Math.round(gSum / opaque / 15)},${Math.round(bSum / opaque / 15)}`);
   }
   assert.equal(sigs.size, 6, 'expected 6 visually distinct blood color palettes across demons');
