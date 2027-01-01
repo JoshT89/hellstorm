@@ -22,13 +22,19 @@ small{color:#b8b1a9}
 main{position:relative;isolation:isolate;min-height:100vh;min-height:100dvh;overflow:hidden}
 .home,.combat{height:100dvh;user-select:none}
 .poster{position:absolute;inset:0;z-index:-3;background:#110e0d url(/menu.webp) center/100% 100% no-repeat}
+.home .poster{animation:posterDrift 26s ease-in-out infinite alternate;transform-origin:center center;will-change:transform}
+@keyframes posterDrift{from{transform:scale(1) translate3d(0,0,0)}to{transform:scale(1.045) translate3d(-.9%,-.6%,0)}}
 .poster:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#100e0c05 23%,#160e0b42 34%,transparent 48%)}
 .embers{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
 .embers i{position:absolute;background:#ffae54;box-shadow:0 0 5px 2px #ff3c0c,0 0 12px #ff331199;height:2px;opacity:0;animation:lift linear infinite}
+.embers i:nth-child(3n){background:#ffe3a0;box-shadow:0 0 8px 3px #ff6e14,0 0 18px #ff2a0899;height:3px}
+.embers i:nth-child(5n){height:4px;opacity:0}
 @keyframes lift{0%,100%{opacity:0}25%{opacity:.86}68%{opacity:.3}to{transform:translate(8vw,-31vh) rotate(-42deg)}}
 .front{position:absolute;left:5.55%;width:min(39.6vw,75dvh);top:48.5%;transform:translateY(-50%);container-type:inline-size}
 .brand{position:relative;margin-left:-1.25%;filter:drop-shadow(0 5px 5px #090403a8)}
-.title-art{display:block;aspect-ratio:908/256;background:url(/logo.svg) center/contain no-repeat}
+.title-art{position:relative;display:block;aspect-ratio:908/256;background:url(/logo.svg) center/contain no-repeat;overflow:hidden}
+.title-art:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 28%,#fff3c940 48%,#ff8c2c26 52%,transparent 68%);mix-blend-mode:screen;transform:translateX(-110%);animation:titleSheen 7.5s ease-in-out infinite}
+@keyframes titleSheen{0%,62%{transform:translateX(-110%)}88%,100%{transform:translateX(115%)}}
 .subtitle{position:relative;display:flex;align-items:center;justify-content:center;gap:3.2%;margin:-7.6% 8.9% 0;color:var(--hot);font:700 7.55cqw/.94 "Rajdhani",sans-serif;letter-spacing:1.18cqw;white-space:nowrap;text-shadow:0 3px 0 #6c180f}
 .subtitle i{height:2.7cqw;flex:1;clip-path:polygon(0 38%,64% 38%,68% 0,76% 0,68% 100%,60% 100%,61% 71%,0 71%,0 38%,79% 0,87% 0,79% 100%,71% 100%,79% 0,90% 0,98% 0,90% 100%,82% 100%,90% 0,0 38%);background:currentColor}
 .subtitle i:last-child{transform:scaleX(-1);margin-left:-1.2cqw}
@@ -244,4 +250,4 @@ h3{font-size:clamp(26px,3.8vmin,46px)}
   .codex .entry h2{font-size:25px;margin-top:3px}
   .codex .entry p{font-size:15px;margin:6px 0 10px}
 }
-@media(prefers-reduced-motion:reduce){.embers{display:none}*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.embers{display:none}.home .poster,.title-art:after{animation:none!important}*{transition:none!important}}

@@ -1,8 +1,7 @@
 import {useRef,type PointerEvent} from 'react';
 import {ArrowRight,Check,CornerDownRight,RotateCcw,Route,Undo2,X} from 'lucide-react';
 import {W,H} from '../game/data';
-import {sites} from '../game/route';
-import {square,type Plan} from '../game/planning';
+import {type Plan} from '../game/planning';
 import {audio} from '../game/audio';
 import {Sprite} from './common';
 import {FrontierPlan} from '../game/frontier-plan';
@@ -11,20 +10,25 @@ type Props={plan:Plan;refresh:()=>void};
 
 export function RoadGrid({plan,refresh}:Props){
   const frontier=plan instanceof FrontierPlan;
+  const g=plan.grid;
   const drag=useRef<{id:number;at:number;done:boolean}|null>(null);
   function index(e:PointerEvent<HTMLDivElement>){
     const box=e.currentTarget.getBoundingClientRect();
-    const x=Math.floor((e.clientX-box.left)/box.width*10),y=Math.floor((e.clientY-box.top)/box.height*5);
-    return x<0||x>=10||y<0||y>=5?-1:x+y*10;
+    const x=Math.floor((e.clientX-box.left)/box.width*g.cols),y=Math.floor((e.clientY-box.top)/box.height*g.rows);
+    return x<0||x>=g.cols||y<0||y>=g.rows?-1:x+y*g.cols;
   }
   function pave(i:number){
     if(i<0)return;
     if(plan.pave(i))audio.cue('click');
     refresh();
   }
+  const left=(g.ox-g.spacing/2)/W*100+'%';
+  const top=(g.oy-g.spacing/2)/H*100+'%';
+  const width=(g.cols*g.spacing)/W*100+'%';
+  const height=(g.rows*g.spacing)/H*100+'%';
   return <>
     <div className="road-grid" role="group" aria-label={frontier?"Extend the road from the portal":"Plot a road from the gate to the bunker"}
-      style={{left:112/W*100+'%',top:130/H*100+'%',width:1360/W*100+'%',height:680/H*100+'%'}}
+      style={{left,top,width,height,gridTemplateColumns:`repeat(${g.cols},1fr)`,gridTemplateRows:`repeat(${g.rows},1fr)`}}
       onPointerDown={e=>{
         if(!e.isPrimary||e.button!==0)return;
         const at=index(e);
@@ -45,10 +49,11 @@ export function RoadGrid({plan,refresh}:Props){
       onPointerLeave={()=>plan.highlight(-1)}
       onLostPointerCapture={()=>{drag.current=null;if(frontier)plan.drawing=false;plan.highlight(-1)}}
       onClick={e=>e.stopPropagation()}>
-      {sites.map((_,i)=>{
-        const name=plan.map.goal===i?(frontier?'Bunker':'Finish at bunker'):plan.map.blocked.includes(i)?'Rock':
+      {g.sites.map((_,i)=>{
+        const light=frontier&&plan.divineLight===i;
+        const name=light?'Divine Light':plan.map.goal===i?(frontier?'Bunker':'Finish at bunker'):plan.map.blocked.includes(i)?'Rock':
           plan.road.includes(i)?'Road':plan.detours.has(i)?'Add bend':'Pave';
-        return <button key={i} aria-label={name+' '+square(i)} aria-disabled={plan.map.blocked.includes(i)}
+        return <button key={i} aria-label={name+' '+g.square(i)} aria-disabled={plan.map.blocked.includes(i)}
           onFocus={e=>{if(e.target.matches(':focus-visible'))plan.highlight(i)}}
           onBlur={()=>plan.highlight(-1)} onClick={e=>{if(e.detail===0)pave(i)}}/>;
       })}

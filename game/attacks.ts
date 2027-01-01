@@ -5,7 +5,7 @@ import {flight} from './travel';
 import type {Tower,Unit} from './sim';
 
 const {sin,cos,PI,atan2,hypot}=Math;
-export const duration=[.58,1.25,3.6,.47,.45,.81,2.28,.29,1.42,1.04,.33,.58,.64,.53];
+export const duration=[.58,1.25,3.6,.47,.45,.81,2.28,.29,1.42,1.04,.33,.58,.64,.53,1.15,.58,1.85,.62,.65,.62];
 function centre(unit:Unit){
   return {x:unit.x,y:unit.y-foes[unit.kind].size*([3,5].includes(unit.kind)?.6:.39)};
 }
@@ -49,6 +49,20 @@ export function drawResidue(c:Brush,s:Shot,clock:number){
       arc(c,rx,ry-f*f*36,8*(1-f),'#deff60',3*(1-f));
     }
     glow(c,x,y,105,'#9aff26',.33,.55);
+  }else if(k===14){
+    const r=ease(d*6)*92;
+    glow(c,x,y,r*1.5,'#ffcf44',.45,.58);
+    arc(c,x,y,r,'#fff3a8',4,0,TAU,.58);
+    oval(c,x,y,r*.45,r*.26,'#3d1d0678');
+  }else if(k===16){
+    const r=ease(d*5)*108;
+    glow(c,x,y,r*1.35,'#ff4a0c',.52,.58);
+    oval(c,x,y,r*.88,r*.52,'#260808bb');
+    oval(c,x,y,r*.74,r*.43,'#d93f0acc');
+    for(let i=0;i<7;i++){
+      const a=i*2.1+seed,f=(d*2.2+noise(seed+i))%1;
+      oval(c,x+cos(a)*r*.5*sin(a),y+sin(a)*r*.28-f*20,6*(1-f),6*(1-f),'#ffd44a');
+    }
   }else if(k===1){
     const r=ease(d*6)*102;
     oval(c,x,y,r,r*.56,'#59dcff62');
@@ -195,6 +209,9 @@ function chain(c:Brush,s:Shot,t:number){
     const dt=t-i*.022,amp=clamp(1-dt/.36);
     if(dt<0)break;
     if(amp){
+      // Ground-plane ionized static ripple beneath each chained demon.
+      arc(c,end.x,p.floor,44+22*(1-amp),'#d37aff',3.2*amp,0,TAU,.56);
+      arc(c,end.x,p.floor,24+16*(1-amp),'#fff0ff',2*amp,0,TAU,.56);
       lightning(c,prev.x,prev.y,end.x,end.y,hash,amp*(9-i),'#8a33ff');
       lightning(c,prev.x,prev.y,end.x,end.y,hash+13,amp*2.5,'#f977ff');
       const len=hypot(end.x-prev.x,end.y-prev.y);
@@ -234,12 +251,24 @@ function jet(c:Brush,s:Shot,p:Path,t:number,a:number,len:number){
 function pierce(c:Brush,s:Shot,p:Path,t:number,a:number,len:number){
   const strength=clamp(1-t/.32);
   c.save();c.translate(p.start.x,p.start.y);c.rotate(a);
+  if(t<.16){
+    const laser=clamp(1-t/.16);
+    streak(c,0,0,len+110,0,'#56f6ff88',3.4*laser);
+    streak(c,0,0,len+110,0,'#e8ffff',1.3*laser);
+  }
   if(strength){
     const end=len+82*ease(t*9);
     streak(c,0,0,end,0,'#1684ff66',31*strength);
     streak(c,0,0,end,0,'#0d8bff',15*strength);
     streak(c,0,0,end,0,'#b4ffff',9*strength);
     streak(c,0,0,end,0,'#ffffff',5*strength);
+    // Twin expanding Mach shock cones along the railgun slug path.
+    for(let i=0;i<2;i++){
+      const mx=end*(.24+i*.34);
+      const mr=10+(1-strength)*22;
+      arc(c,mx,0,mr,'#9ef8ff',3.2*strength,-1.15,2.3,.55);
+      arc(c,mx-7,0,mr*.75,'#ffffff',1.8*strength,-1.05,2.1,.45);
+    }
     for(let i=0;i<4;i++){
       const x=end*(.1+i*.198+t*.44);
       arc(c,x,0,6+(1-strength)*10,'#9affff',4*strength,0,TAU,3);
@@ -251,6 +280,7 @@ function pierce(c:Brush,s:Shot,p:Path,t:number,a:number,len:number){
   c.restore();
   shower(c,p.end.x,p.end.y,t,s.seed,'#65e3ff',18,457,a,.98);
   cell(c,Cell.Vapour,p.start.x,p.start.y-t*67,62+112*t,a,.41-t*.63);
+  cell(c,Cell.Smoke,p.start.x+cos(a)*16,p.start.y+sin(a)*16-t*42,40+74*t,a,.38*strength);
 }
 function corrode(c:Brush,s:Shot,p:Path,t:number,d:number){
   const f=t/flight[6],h=76;
@@ -294,13 +324,22 @@ function redline(c:Brush,s:Shot,p:Path,t:number,a:number,len:number){
     streak(c,0,0,len,0,'#ff0018',10*w);
     streak(c,0,0,len,0,'#ff6828',6*w);
     streak(c,0,0,len,0,'#fff6ce',3.3*w);
+    if(s.heat>.5){
+      const heatU=clamp((s.heat-.5)*1.2);
+      for(let i=0;i<3;i++){
+        const px=len*((t*6.5+i/3)%1);
+        gleam(c,px,sin(t*40+i)*2,13*heatU*fade,'#fff8d6',0);
+      }
+      streak(c,0,0,len,0,'#ffffff',1.8*heatU*fade);
+    }
     gleam(c,0,0,27*w,'#fffbe3',PI*.5);
     c.restore();
     glow(c,x,y,94*hot,'#ff180a',fade);
     gleam(c,x,y,29*w,'#fffad9',t*6);
     for(let j=0;j<4;j++)arc(c,x,y,34+s.heat*5,'#ff612d',3*fade,j*PI*.5+t*4+.1,.94);
   }
-  shower(c,x,y,t,s.seed,'#ff862b',7,261*hot,a,2.9);
+  shower(c,x,y,t,s.seed,'#ff862b',s.heat>.5?12:7,261*hot,a,2.9);
+  if(s.heat>.5)shower(c,x,y,t,s.seed+31,'#ffe378',6,195,-PI*.5,1.8);
 }
 function rift(c:Brush,s:Shot,p:Path,t:number,d:number){
   if(d<0){
@@ -397,6 +436,12 @@ function flak(c:Brush,p:Path,t:number,d:number,seed:number,wide:boolean){
   }
   if(d<0)return;
   const radius=p.unit.kind===3?(wide?190:110):49,fade=clamp(1-d*2);
+  // Comic dark-slate flak cloud ring framing the cyan airburst star.
+  for(let i=0;i<5;i++){
+    const a=i*TAU/5+seed*.7;
+    const dist=radius*.42*ease(d*5);
+    cell(c,Cell.Smoke,x+cos(a)*dist,y+sin(a)*dist*.72,48+radius*.38*ease(d*4),a,.55*fade);
+  }
   glow(c,x,y,radius*.85,'#48cbff',fade);
   arc(c,x,y,radius*ease(d*4),'#90faff',5*fade,t*6,TAU*.87);
   for(let i=0;i<8;i++){
@@ -410,15 +455,168 @@ function flak(c:Brush,p:Path,t:number,d:number,seed:number,wide:boolean){
 function scatter(c:Brush,s:Shot,p:Path,t:number,d:number,a:number){
   const {x,y}=p.start;
   const flash=clamp(1-t*5);
-  glow(c,x,y,110,'#ff800c',flash);
-  cell(c,Cell.Flash,x,y,104,a,flash);
+  // Muzzle smoke puffs and pressurized shock-cone wave.
+  cell(c,Cell.Smoke,x+cos(a)*26,y+sin(a)*26-t*28,54+84*t,a,.46*flash);
+  glow(c,x,y,118,'#ff800c',flash);
+  cell(c,Cell.Flash,x,y,112,a,flash);
+  arc(c,x,y,s.range*ease(t*5.4),'#fff2bd99',4*flash,a-.62,1.24);
   for(let i=-5;i<=5;i++){
     const angle=a+i*.109,range=s.range*(.61+.3*noise(s.seed+i));
     const head=range*ease(t*7),tail=range*ease((t-.085)*7);
-    streak(c,x+cos(angle)*tail,y+sin(angle)*tail,x+cos(angle)*head,y+sin(angle)*head,'#ffcf57',6*flash);
+    const x0=x+cos(angle)*tail,y0=y+sin(angle)*tail;
+    const x1=x+cos(angle)*head,y1=y+sin(angle)*head;
+    streak(c,x0,y0,x1,y1,'#ff6e14bb',10*flash);
+    streak(c,x0,y0,x1,y1,'#ffcf57',5.5*flash);
+    streak(c,x0,y0,x1,y1,'#fffce3',2.1*flash);
   }
   arc(c,x,y,s.range*ease(t*4),'#ff9736',9*clamp(1-t*3),a-.57,1.14);
   if(d>=0)shower(c,p.end.x,p.end.y,d,s.seed,'#ffbd43',18,385,a,1.6);
+}
+
+function sunlance(c:Brush,s:Shot,p:Path,t:number,d:number){
+  const {x,y}=p.end,sx=p.start.x,sy=p.start.y;
+  const charge=clamp(t/flight[14]);
+  if(d<0){
+    // Solar mirror dish charges and aims a golden focusing beam upward.
+    glow(c,sx,sy,58*charge,'#ffdf55',.78);
+    gleam(c,sx,sy,38*charge,'#fffbe0',t*5);
+    streak(c,sx,sy,sx,Math.max(-40,sy-220*charge),'#ffe67888',8*charge);
+    arc(c,x,y,105*(1-charge*.5),'#ffe055aa',3.5,t*5,TAU,.58);
+    return;
+  }
+  const fade=clamp(1-d/.72);
+  const w=(s.evolution===1?62:44)*fade;
+  if(w>0){
+    streak(c,x,-40,x,y,'#ffaa2248',w*2.6);
+    streak(c,x,-40,x,y,'#ffdc48',w*1.4);
+    streak(c,x,-40,x,y,'#ffffea',w*.72);
+    gleam(c,x,y,118*fade,'#fff9cc',d*3);
+  }
+  const rad=(s.evolution===1?155:95)*ease(d*5);
+  glow(c,x,y,rad*1.25,'#ffbf2e',.75*fade,.6);
+  arc(c,x,y,rad,'#fff099',7*fade,0,TAU,.58);
+  shower(c,x,y,d,s.seed,'#ffe66b',18,320,-PI*.5,2.7);
+}
+
+function harpoon(c:Brush,s:Shot,p:Path,t:number,d:number,a:number){
+  const f=clamp(t/flight[15]);
+  const tip=d<0?{x:lerp(p.start.x,p.end.x,f),y:lerp(p.start.y,p.end.y,f)}:p.end;
+  const pull=d>=0?clamp(1-d/.36):1;
+  if(pull<=0)return;
+  c.save();c.globalAlpha*=pull;
+  // Taut linked iron chain trailing from pneumatic winch to barbed spear.
+  streak(c,p.start.x,p.start.y,tip.x,tip.y,'#211714',10);
+  c.setLineDash([9,8]);
+  c.lineDashOffset=d>=0?d*110:-t*180;
+  streak(c,p.start.x,p.start.y,tip.x,tip.y,'#c8a074',5);
+  c.setLineDash([]);
+  // Heavy barbed iron harpoon spearhead.
+  c.save();c.translate(tip.x,tip.y);c.rotate(a);
+  c.beginPath();c.moveTo(18,0);c.lineTo(-10,-9);c.lineTo(-4,0);c.lineTo(-10,9);c.closePath();
+  c.fillStyle='#ffdda8';c.strokeStyle='#23120c';c.lineWidth=3.5;c.fill();c.stroke();
+  c.restore();
+  c.restore();
+  if(d>=0)shower(c,p.end.x,p.end.y,d,s.seed,'#ff5a32',14,260,a+PI,2);
+}
+
+function magmaGlob(c:Brush,s:Shot,p:Path,t:number,d:number){
+  const f=t/flight[16],h=168;
+  if(d<0){
+    for(let i=0;i<7;i++){
+      const u=f-i*.055;
+      if(u<0||u>=1)continue;
+      const pos=spline(p,u,h);
+      const r=17-i*2;
+      glow(c,pos.x,pos.y,r*3.4,'#ff4a0e',.7*(1-i/8));
+      oval(c,pos.x,pos.y,r,r,'#a81e06');
+      oval(c,pos.x-2,pos.y-2,r*.68,r*.68,'#ffcb40');
+    }
+    return;
+  }
+  const {x,y}=p.end;
+  const r=(s.evolution===1?140:100)*ease(d*5);
+  const fade=clamp(1-d/.7);
+  glow(c,x,y,r*1.5,'#ff3e08',.78*fade,.62);
+  arc(c,x,y,r,'#ffae36',8*fade,0,TAU,.58);
+  shower(c,x,y,d,s.seed,'#ff7724',20,310,-PI*.5,2.5);
+}
+
+function prismGlaive(c:Brush,s:Shot,t:number){
+  const segs=s.paths.length;
+  const per=.14;
+  const total=segs*per;
+  const fade=clamp(1-(t-total)/.28);
+  if(fade<=0)return;
+  // Build bounce waypoints: start -> p0.end -> p1.end -> ...
+  const pts=[s.paths[0].start,...s.paths.map(p=>p.end)];
+  const cursor=Math.min(segs,t/per);
+  const activeSeg=Math.min(segs-1,Math.floor(cursor));
+  const u=clamp(cursor-activeSeg);
+  c.save();c.globalAlpha*=fade;
+  for(let i=0;i<=activeSeg;i++){
+    const a=pts[i],b=pts[i+1];
+    const ex=i===activeSeg?lerp(a.x,b.x,u):b.x;
+    const ey=i===activeSeg?lerp(a.y,b.y,u):b.y;
+    streak(c,a.x,a.y,ex,ey,'#209cff88',14*(i===activeSeg?1:.65));
+    streak(c,a.x,a.y,ex,ey,'#c8f8ff',4.5);
+    if(i<activeSeg)gleam(c,b.x,b.y,26,'#e8ffff',t*12+i);
+  }
+  const head=pts[activeSeg],next=pts[activeSeg+1];
+  const gx=lerp(head.x,next.x,u),gy=lerp(head.y,next.y,u);
+  // Spinning diamond-edged crystalline glaive disc.
+  c.save();c.translate(gx,gy);c.rotate(t*22);
+  glow(c,0,0,46,'#42d4ff',.85);
+  c.beginPath();
+  for(let j=0;j<8;j++){
+    const ang=j*PI/4,rad=j%2?10:21;
+    if(!j)c.moveTo(cos(ang)*rad,sin(ang)*rad);
+    else c.lineTo(cos(ang)*rad,sin(ang)*rad);
+  }
+  c.closePath();c.fillStyle='#e2ffff';c.strokeStyle='#1578d6';c.lineWidth=3.5;c.fill();c.stroke();
+  c.restore();
+  c.restore();
+}
+
+function warDrumPulse(c:Brush,s:Shot,t:number){
+  const u=clamp(t/.58),fade=clamp(1-u);
+  const rad=s.range*ease(u);
+  c.save();c.globalAlpha*=fade;
+  glow(c,s.x,s.y,rad*.8,'#ffb830',.4,.6);
+  arc(c,s.x,s.y,rad,'#ffcf54',9*fade,0,TAU,.6);
+  arc(c,s.x,s.y,rad*.76,'#fff4b8',4*fade,0,TAU,.6);
+  for(let i=0;i<6;i++){
+    const a=i*TAU/6+t*2.4;
+    streak(c,s.x+cos(a)*rad*.55,s.y+sin(a)*rad*.33,s.x+cos(a)*rad*.85,s.y+sin(a)*rad*.51,'#ffe378',4*fade);
+  }
+  c.restore();
+  for(const p of s.paths)shower(c,p.end.x,p.end.y,t,s.seed,'#ffcb42',8,210);
+}
+
+function droneSwarm(c:Brush,s:Shot,p:Path,t:number,d:number,i:number){
+  const f=clamp(t/flight[19]);
+  const bow=(i%2?1:-1)*72;
+  if(d<.18){
+    const pos=spline(p,f,45,bow);
+    const tail=spline(p,Math.max(0,f-.28),45,bow);
+    const next=spline(p,Math.min(1,f+.04),45,bow);
+    const ang=atan2(next.y-pos.y,next.x-pos.x);
+    streak(c,tail.x,tail.y,pos.x,pos.y,'#ff3878aa',9);
+    streak(c,tail.x,tail.y,pos.x,pos.y,'#9cfaff',3.2);
+    // Sleek angular hunter micro-drone silhouette.
+    c.save();c.translate(pos.x,pos.y);c.rotate(ang);
+    glow(c,0,0,34,'#ff4d7e',.7);
+    c.beginPath();c.moveTo(15,0);c.lineTo(-9,-10);c.lineTo(-4,0);c.lineTo(-9,10);c.closePath();
+    c.fillStyle='#ffffff';c.strokeStyle='#240c1a';c.lineWidth=3;c.fill();c.stroke();
+    oval(c,-7,0,4,2.8,'#ff3b78');
+    c.restore();
+  }
+  if(d>=0){
+    const {x,y}=p.end;
+    const fade=clamp(1-d/.36);
+    glow(c,x,y,68,'#ff4a80',fade);
+    arc(c,x,y,46*ease(d*5),'#a6fbff',4*fade);
+    shower(c,x,y,d,s.seed+i,'#ff6696',10,250);
+  }
 }
 
 export function drawShot(c:Brush,s:Shot,clock:number){
@@ -426,6 +624,8 @@ export function drawShot(c:Brush,s:Shot,clock:number){
   if(t<0||t>duration[s.k])return;
   if(s.k===3){chain(c,s,t);return}
   if(s.k===10){saw(c,s,t);return}
+  if(s.k===17){prismGlaive(c,s,t);return}
+  if(s.k===18){warDrumPulse(c,s,t);return}
   for(let i=0;i<s.paths.length;i++){
     const p=s.paths[i],dx=p.end.x-p.start.x,dy=p.end.y-p.start.y,a=atan2(dy,dx),len=hypot(dx,dy);
     switch(s.k){
@@ -440,6 +640,10 @@ export function drawShot(c:Brush,s:Shot,clock:number){
       case 11:twin(c,s,p,t,d,i,a,len);break;
       case 12:flak(c,p,t,d,s.seed+i,s.evolution===1);break;
       case 13:scatter(c,s,p,t,d,a);break;
+      case 14:sunlance(c,s,p,t,d);break;
+      case 15:harpoon(c,s,p,t,d,a);break;
+      case 16:magmaGlob(c,s,p,t,d);break;
+      case 19:droneSwarm(c,s,p,t,d,i);break;
     }
   }
 }

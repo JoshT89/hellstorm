@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {foes,guns,missions} from '../game/data';
-import {AMMO,CORE,MINE,REPAIR,SAW,SNARE,isTrap} from '../game/frontier';
+import {foes,guns,isBoss,missions} from '../game/data';
+import {AMMO,CORE,MINE,REPAIR,SAW,SNARE,CHRONO,PYRE,isTrap} from '../game/frontier';
 import {sites} from '../game/route';
 import {Run,stats} from '../game/sim';
 
@@ -72,7 +72,7 @@ test('drafts stay playable as an endless board fills every mount and mine slot',
     // rear mounts, then all that remains is in-place tech.
     for(let turn=0;turn<=sites.length;turn++){
       const sitesFor=(kind:number)=>isTrap(kind)?f.minePads:[...p.free.keys()].filter(i=>p.allows(i,kind));
-      const pool=[...guns.keys(),MINE,SAW,...(r.groups.some(g=>g[0]===3)?[SNARE]:[])].filter(id=>sitesFor(id).length);
+      const pool=[...guns.keys(),MINE,SAW,CHRONO,PYRE,...(r.groups.some(g=>g[0]===3)?[SNARE]:[])].filter(id=>sitesFor(id).length);
       for(let hand=0;hand<2;hand++){
         assert.equal(new Set(f.deck).size,f.deck.length);
         assert.equal(f.deck.length,Math.min(3,pool.length+2));
@@ -288,7 +288,7 @@ test('ambushes use the forecast breach every fourth wave and keep bosses at the 
     r.begin();
     assert.equal(f.ambush,breach);
     for(const [i,entry] of r.queue.entries()){
-      const flank=breach&&entry.kind<9&&i%3===1;
+      const flank=breach&&!isBoss(entry.kind)&&i%3===1;
       assert.equal(entry.dist,flank?breach.dist:0);
     }
     if(wave===4){

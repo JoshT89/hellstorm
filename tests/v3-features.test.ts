@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {guns} from '../game/data';
+import {createCanvas} from '@napi-rs/canvas';
+import {defaults,guns,H,W} from '../game/data';
+import {drawAirAtmosphere,drawGroundAtmosphere} from '../game/atmosphere';
+import {ScorchLayer} from '../game/scorch';
 import {AMMO,CORE,MINE,REPAIR,cardInsight,category} from '../game/frontier';
 import type {FrontierPlan} from '../game/frontier-plan';
 import {awardIntel,computeResearch,nextCost,spentIntel,type ResearchLevels} from '../game/research';
@@ -124,7 +127,7 @@ test('supply drop categories and live insights cover Weapons, Engineering and Te
     const text = cardInsight(r, id);
     assert.ok(text.length > 8, `Expected useful insight for card ${id}`);
   }
-  assert.equal(guns.length, 14);
+  assert.equal(guns.length, 20);
 });
 
 test('demons targeted lethally by Barrage keep moving naturally until missiles impact', () => {
@@ -178,4 +181,56 @@ test('rapid kills increment the Carnage Streak and track bestStreak', () => {
   r.advanceEffects(2.0);
   assert.equal(r.streak, 0);
   assert.equal(r.bestStreak, 6);
+});
+
+test('ScorchLayer stamps persistent decals, weathers cleanly, and biome atmosphere renders all missions', () => {
+  const prevDoc = (globalThis as {document?: unknown}).document;
+  (globalThis as {document?: unknown}).document = {
+    createElement: () => Object.assign(createCanvas(1, 1), {addEventListener() {}})
+  };
+  try {
+    const scorch = new ScorchLayer();
+    const canvas = createCanvas(W, H);
+    const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+
+    scorch.stamp(320, 420, 'blast', 88, 1);
+    scorch.stamp(480, 420, 'frost', 64, 2);
+    scorch.stamp(640, 420, 'acid', 68, 3);
+    scorch.stamp(800, 420, 'plasma', 42, 4);
+    scorch.stamp(960, 420, 'slag', 34, 5);
+    scorch.stamp(1120, 420, 'buckshot', 52, 6);
+    scorch.draw(ctx);
+
+    const beforeWeather = ctx.getImageData(250, 360, 140, 120).data.some((v, i) => i % 4 === 3 && v > 20);
+    assert.ok(beforeWeather, 'Expected persistent blast scorch pixels on canvas');
+
+    scorch.weather();
+    ctx.clearRect(0, 0, W, H);
+    scorch.draw(ctx);
+    const afterWeather = ctx.getImageData(250, 360, 140, 120).data.some((v, i) => i % 4 === 3 && v > 15);
+    assert.ok(afterWeather, 'Expected weathered scorch decal to remain visible');
+
+    scorch.clear();
+    ctx.clearRect(0, 0, W, H);
+    scorch.draw(ctx);
+    const afterClear = ctx.getImageData(250, 360, 140, 120).data.some((v, i) => i % 4 === 3 && v > 0);
+    assert.ok(!afterClear, 'Expected cleared ScorchLayer to leave zero alpha pixels');
+
+    // Verify ground + air biome atmosphere across all 3 missions with Overdrive & Boss active.
+    for (const mission of [0, 1, 2]) {
+      const r = new Run(mission, false, 1, true, true, 11);
+      r.begin();
+      r.boost = 5;
+      r.spawn(9 + mission, 160);
+      r.advanceEffects(0.4);
+      ctx.clearRect(0, 0, W, H);
+      drawGroundAtmosphere(ctx, r);
+      drawAirAtmosphere(ctx, r, 0.7, defaults);
+      const rendered = ctx.getImageData(0, 0, 220, 220).data.some((v, i) => i % 4 === 3 && v > 0);
+      assert.ok(rendered, `Expected atmosphere pixels for mission ${mission}`);
+    }
+  } finally {
+    if (prevDoc === undefined) delete (globalThis as {document?: unknown}).document;
+    else (globalThis as {document?: unknown}).document = prevDoc;
+  }
 });

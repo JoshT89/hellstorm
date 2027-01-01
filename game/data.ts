@@ -17,21 +17,43 @@ export const guns = [
   {name:'Ripper', tag:'Area damage', cost:160, damage:27, delay:.34, range:196, color:'#ffda45', desc:'Whirling blades slice every demon in range. Deals double damage below 30% health.'},
   {name:'Gemini', tag:'Twin beams', cost:265, damage:38, delay:.47, range:357, color:'#53ffe6', desc:'Fires at two targets or doubles up on a lone enemy. Deals 35% extra damage to bosses.'},
   {name:'Skybreaker', tag:'Anti-air flak', cost:155, damage:34, delay:.5, range:382, color:'#59cbff', desc:'Prioritises flying demons. Flak hits a whole flock for double damage. Fires single shots at ground targets when the sky is clear.'},
-  {name:'Breach Hammer', tag:'Scattergun', cost:175, damage:105, delay:1.18, range:244, color:'#ffba32', desc:'Blasts a cone of ground targets. Deals 60% extra damage within 175 units. Plant it on the inside of a bend.'}
+  {name:'Breach Hammer', tag:'Scattergun', cost:175, damage:105, delay:1.18, range:244, color:'#ffba32', desc:'Blasts a cone of ground targets. Deals 60% extra damage within 175 units. Plant it on the inside of a bend.'},
+  {name:'Sunlance', tag:'Solar beam', cost:175, damage:115, delay:1.85, range:310, color:'#ffe055', desc:'Calls a searing sun-pillar from above. Burns packs and hits burning foes 40% harder.'},
+  {name:'Harpoon', tag:'Iron winch', cost:140, damage:88, delay:1.35, range:275, color:'#d88a4a', desc:'Impales armoured demons, ignores armour, inflicts bleed and yanks ground foes backward.'},
+  {name:'Magma Vat', tag:'Molten lava', cost:160, damage:64, delay:1.75, range:265, color:'#ff561a', desc:'Lobs bubbling lava that leaves persistent burning magma pools across the road.'},
+  {name:'Prism Disc', tag:'Ricochet', cost:155, damage:52, delay:.85, range:265, color:'#58c8ff', desc:'Fires a crystalline glaive bouncing across 4 demons. +50% shatter damage vs chilled foes.'},
+  {name:'War Drum', tag:'Aura spire', cost:150, damage:46, delay:1.45, range:245, color:'#ffb830', desc:'Pulses all nearby demons and energizes adjacent towers with +25% fire rate and +15% damage.'},
+  {name:'Valkyrie Bay', tag:'Drone pad', cost:185, damage:44, delay:.58, range:340, color:'#ff4d7e', desc:'Launches twin autonomous hunter drones across wide range. +35% damage to flyers and runners.'}
 ];
-export const foes = [
-  {name:'Cinderling',hp:80,speed:114,size:82,bounty:6,hit:1,armour:0,trait:'Swarm',desc:'First through the fault. They travel in tight packs and fall fast to explosive shells.'},
-  {name:'Ash hound',hp:105,speed:192,size:90,bounty:7,hit:1,armour:0,trait:'Runner',desc:'A streak of fire on the road. Ice and rapid fire keep the pack from slipping past.'},
-  {name:'Ironhide',hp:395,speed:79,size:110,bounty:14,hit:3,armour:.38,trait:'Armoured',desc:'Spiked plates block 38% of normal damage. Use piercing shots, arcs or corrosion.'},
-  {name:'Nightwing',hp:150,speed:140,size:96,bounty:8,hit:1,armour:0,trait:'Airborne',desc:'Flies over mortars, scatterguns and ground traps. Immune to knockback. Counter with Skybreaker or Sky Snare.'},
-  {name:'Bile sac',hp:520,speed:74,size:105,bounty:14,hit:3,armour:0,trait:'Splitter',desc:'Splits into two smaller cinderlings on death. Keep a reserve tower near the gate.'},
-  {name:'Wraith',hp:218,speed:167,size:96,bounty:10,hit:2,armour:0,trait:'Ethereal',desc:'Cannot be slowed by ice. It can still be hit by every defence, especially a focused beam.'},
-  {name:'Blood priest',hp:380,speed:90,size:106,bounty:16,hit:3,armour:0,trait:'Healer',desc:'Restores nearby demons every 2 seconds. Concentrate fire before a wounded pack regroups.'},
-  {name:'Mawling',hp:258,speed:123,size:98,bounty:9,hit:2,armour:0,trait:'Frenzy',desc:'Moves twice as fast at half health. Finish the job in one hit or keep the lane chilled.'},
-  {name:'Basalt',hp:905,speed:65,size:132,bounty:22,hit:4,armour:.45,trait:'Molten armour',desc:'Immune to burning and shrugs off 45% of ordinary damage. Blight breaks its shell.'},
-  {name:'The Warden',hp:4650,speed:66,size:162,bounty:85,hit:20,armour:.22,trait:'Siege boss',desc:'Stolen mining tech lets this brute charge every few seconds. Ignore its plating with a Longshot.'},
-  {name:'Ossuary Rex',hp:6650,speed:74,size:164,bounty:100,hit:20,armour:.15,trait:'Summoner boss',desc:'The dead king calls hounds to his side every 4 seconds. Prepare a second line behind him.'},
-  {name:'Malachar',hp:10400,speed:62,size:188,bounty:150,hit:20,armour:.3,trait:'Rift sovereign',desc:'Lord of the breach. Summons demons and accelerates below half health. A breach ends the mission.'}
+export const bossIds = [9, 10, 11, 17, 18, 19] as const;
+export const isBoss = (k: number) => k === 9 || k === 10 || k === 11 || k >= 17;
+export const isAir = (k: number) => k === 3 || k === 13;
+
+export type FoeSpec = {
+  name:string; hp:number; speed:number; size:number; bounty:number; hit:number; armour:number;
+  trait:string; desc:string; weak?:string; resist?:string;
+};
+export const foes: FoeSpec[] = [
+  {name:'Cinderling',hp:80,speed:114,size:82,bounty:6,hit:1,armour:0,trait:'Swarm',desc:'First through the fault. They travel in tight packs and fall fast to explosive shells.',weak:'Explosives · Scorcher'},
+  {name:'Ash hound',hp:105,speed:192,size:90,bounty:7,hit:1,armour:0,trait:'Runner',desc:'A streak of fire on the road. Ice and rapid fire keep the pack from slipping past.',weak:'Frostbite · Rapid fire'},
+  {name:'Ironhide',hp:395,speed:79,size:110,bounty:14,hit:3,armour:.38,trait:'Armoured',desc:'Spiked plates block 38% of normal damage. Use piercing shots, arcs or corrosion.',weak:'Longshot · Harpoon · Blight',resist:'Normal fire (-38%)'},
+  {name:'Nightwing',hp:150,speed:140,size:96,bounty:8,hit:1,armour:0,trait:'Airborne',desc:'Flies over mortars, scatterguns and ground traps. Immune to knockback. Counter with Skybreaker or Sky Snare.',weak:'Skybreaker · Sky Snare · Drones',resist:'Ground weapons'},
+  {name:'Bile sac',hp:520,speed:74,size:105,bounty:14,hit:3,armour:0,trait:'Splitter',desc:'Splits into two smaller cinderlings on death. Keep a reserve tower near the gate.',weak:'Area splash'},
+  {name:'Wraith',hp:218,speed:167,size:96,bounty:10,hit:2,armour:0,trait:'Ethereal',desc:'Cannot be slowed by ice. It can still be hit by every defence, especially a focused beam.',weak:'Redline · Chrono Well',resist:'Ice slow'},
+  {name:'Blood priest',hp:380,speed:90,size:106,bounty:16,hit:3,armour:0,trait:'Healer',desc:'Restores nearby demons every 2 seconds. Concentrate fire before a wounded pack regroups.',weak:'Longshot · Solar Pyre'},
+  {name:'Mawling',hp:258,speed:123,size:98,bounty:9,hit:2,armour:0,trait:'Frenzy',desc:'Moves twice as fast at half health. Finish the job in one hit or keep the lane chilled.',weak:'Frostbite · Ripper'},
+  {name:'Basalt',hp:905,speed:65,size:132,bounty:22,hit:4,armour:.45,trait:'Molten armour',desc:'Immune to burning and shrugs off 45% of ordinary damage. Blight breaks its shell.',weak:'Blight · Longshot',resist:'Fire burn · Normal fire (-45%)'},
+  {name:'The Warden',hp:4650,speed:66,size:162,bounty:85,hit:20,armour:.22,trait:'Siege boss',desc:'Stolen mining tech lets this brute charge every few seconds. Ignore its plating with a Longshot.',weak:'Longshot · Harpoon · Overdrive'},
+  {name:'Ossuary Rex',hp:6650,speed:74,size:164,bounty:100,hit:20,armour:.15,trait:'Summoner boss',desc:'The dead king calls hounds to his side every 4 seconds. Prepare a second line behind him.',weak:'Area fire · Gemini'},
+  {name:'Malachar',hp:10400,speed:62,size:188,bounty:150,hit:20,armour:.3,trait:'Rift sovereign',desc:'Lord of the breach. Summons demons and accelerates below half health. A breach ends the mission.',weak:'Redline · Gemini · Blight'},
+  {name:'Broodmother',hp:680,speed:70,size:118,bounty:18,hit:3,armour:0,trait:'Egg horror',desc:'Bloated six-legged matriarch that breeds Cinderlings and bursts into Mawlings on death—unless burned or corroded first.',weak:'Fire · Solar · Acid (Cauterize!)',resist:'Cold kills spawn Mawlings'},
+  {name:'Dread Shrieker',hp:310,speed:128,size:112,bounty:15,hit:2,armour:.2,trait:'Abyssal flier',desc:'Skeletal pterosaur-bat horror whose shriek briefly rattles nearby turrets. Vulnerable to arcs, drones, and shattered ice.',weak:'Skybreaker · Arc · Drones',resist:'Ground weapons'},
+  {name:'Brimstone Hulk',hp:1180,speed:62,size:136,bounty:24,hit:4,armour:.35,trait:'Fire absorber',desc:'Volcanic colossus that shrugs off fire and lava (-65%). Hit it with Frostbite or Prism Disc for catastrophic Thermal Shock!',weak:'Ice (2.2× + Brittle) · Harpoon',resist:'Fire & Lava (-65%)'},
+  {name:'Void Leech',hp:440,speed:118,size:104,bounty:16,hit:2,armour:0,trait:'Null shield',desc:'Floating lamprey parasite draped in a violet Null Shield that absorbs energy beams and arcs. Shatter it with bullets, blades, or acid.',weak:'Kinetic · Harpoon · Acid',resist:'Beams & Arcs (-55% + heal)'},
+  {name:'Plague Butcher',hp:820,speed:96,size:124,bounty:20,hit:3,armour:.25,trait:'Regenerator',desc:'Stitched executioner brute that regrows flesh until purified by Acid, Sunlance, or Solar Pyre. Knockback staggers it.',weak:'Acid · Solar · Knockback',resist:'Light bullets (-35%)'},
+  {name:'Goremaw the Flayer',hp:7600,speed:68,size:176,bounty:125,hit:20,armour:.25,trait:'Devourer boss',desc:'Twisted titan whose ribcage splits into a fang-lined maw. Devours nearby demons to heal unless seared by Fire, Acid, or Sunlance.',weak:'Solar · Fire · Acid · Ripper',resist:'Feeds on minions'},
+  {name:'Vexis the Fleshweaver',hp:8400,speed:64,size:182,bounty:140,hit:20,armour:.2,trait:'Adaptive boss',desc:'Biomechanical skull-spider overlord. Melts under Fire/Acid in Phase 1, then molts at 50% HP—flipping weakness to Ice, Arc, and Railguns!',weak:'P1: Fire/Acid · P2: Ice/Arc',resist:'Shifts armour at 50% HP'},
+  {name:'Azrael the Sun-Eater',hp:9800,speed:62,size:196,bounty:175,hit:20,armour:.32,trait:'Eclipse boss',desc:'Six-winged fallen archfiend. Raises a Dark Solar Aegis at 66% & 33% HP blocking heavy shells until shattered by Beams, Arcs, or Sunlance.',weak:'Beams · Arc · Sunlance',resist:'Shells during Aegis'}
 ];
 
 export type Group = [type:number, count:number, gap?:number];
@@ -79,6 +101,25 @@ export const missions: Mission[] = [
       [[8,4],[10,1],[2,6],[7,14],[6,4]],[[8,8],[6,5],[4,10],[5,14,.36],[3,12]],
       [[8,4],[11,1],[6,4],[7,15],[5,12,.42],[8,4]]
     ]
+  },
+  {
+    name:'Olympus Sanctum',place:'Mars  /  Solar Caldera',art:'sanctum',funds:580,
+    story:'High on the volcanic rim of Olympus Mons lies an ancient solar conduit temple. Its golden beacon still burns beneath Martian dust. Drive the breach back or weave the road to the Divine Light to shatter the gate forever.',
+    ending:'The solar spire erupts across the caldera, turning the blackened rift to glass. From Olympus Rim, the golden beam pierces Mars like a sunrise no demon can outrun.',
+    path:[[-40,520],[280,520],[280,235],[670,235],[670,695],[1080,695],[1080,275],[1540,275]],
+    pads:[[165,375],[405,365],[535,365],[405,115],[545,565],[805,565],[805,345],[945,565],[945,355],[1215,405],[1215,575],[1355,405]],
+    waves:[
+      [[0,10,.65],[1,5,.7]],
+      [[2,3],[12,1,1.6],[0,9,.46]],
+      [[13,4,.65],[15,4,.58],[3,4,.5]],
+      [[14,2,1.6],[16,2,1.1],[6,1]],
+      [[4,3],[12,2,1.5],[15,4,.52],[7,5]],
+      [[17,1],[1,8,.46],[16,2,1.2]],
+      [[13,6,.48],[14,2,1.4],[5,6,.46],[6,2]],
+      [[12,2,1.4],[15,5,.5],[16,2,1.2],[8,2,1.5]],
+      [[18,1],[13,5,.52],[16,2,1.2]],
+      [[19,1],[15,3,.6],[14,1],[13,4,.55]]
+    ]
   }
 ];
 
@@ -97,12 +138,12 @@ export const defaults = {sound:true, music:true, classical:false, gore:true, sha
 export type Options = typeof defaults;
 export type Profile = {
   career?:import('./career').Career;
-  stars:number[]; best:number[]; routeBest:number[]; frontierBest:number[];
-  frontier:boolean; custom:boolean; options:Options; difficulty:number;
+  stars:number[]; best:number[]; routeBest:number[]; frontierBest:number[]; purgeBest?:number[];
+  frontier:boolean; custom:boolean; purge?:boolean; options:Options; difficulty:number;
   intel:number; research:ResearchLevels; useResearch:boolean; totalKills:number;
 };
 export const fresh:Profile={
-  stars:[0,0,0],best:[0,0,0],routeBest:[0,0,0],frontierBest:[0,0,0],
-  frontier:true,custom:true,options:defaults,difficulty:1,
+  stars:[0,0,0,0],best:[0,0,0,0],routeBest:[0,0,0,0],frontierBest:[0,0,0,0],purgeBest:[0,0,0,0],
+  frontier:true,custom:true,purge:false,options:defaults,difficulty:1,
   intel:0,research:{},useResearch:true,totalKills:0
 };

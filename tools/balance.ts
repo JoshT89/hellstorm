@@ -1,5 +1,11 @@
+import {isBoss} from "../game/data";
 import {Run} from "../game/sim";
-const pads=[[2,4,3,7,8,10,0,5,6,1,9,11],[3,2,1,6,7,8,4,5,9,0,10,11],[2,4,6,1,3,5,0,7,8,9,10,11]];
+const pads=[
+  [2,4,3,7,8,10,0,5,6,1,9,11],
+  [3,2,1,6,7,8,4,5,9,0,10,11],
+  [2,4,6,1,3,5,0,7,8,9,10,11],
+  [2,5,6,4,7,8,9,10,1,0,3,11]
+];
 export function play(mission:number,difficulty:number,order:number[],useAbilities:boolean,mod=0) {
  const r=new Run(mission,false,difficulty);
  const log:string[]=[];
@@ -15,7 +21,7 @@ export function play(mission:number,difficulty:number,order:number[],useAbilitie
   }
   const front=r.enemies.reduce((a,b)=>a.dist>b.dist?a:b,r.enemies[0]);
   if(front&&useAbilities){
-    if((r.enemies.length>=8||front.kind>=9)&&front.dist>500)r.activate(1);
+    if((r.enemies.length>=8||isBoss(front.kind))&&front.dist>500)r.activate(1);
     if(front.dist>r.route.at(-1)!.dist*.74)r.activate(0,front);
   }
   r.step(1/60);

@@ -1,6 +1,5 @@
 import {H,W} from './data';
 import type {Run} from './sim';
-import {sites} from './route';
 import {clamp} from './ink';
 
 // The entire board (canvas, art and interactive pads) shares one transform.
@@ -103,8 +102,9 @@ export class Camera {
   frame(board:HTMLElement,r:Run,dt:number,shakeX:number,shakeY:number){
     const area=board.parentElement!,w=area.clientWidth,h=area.clientHeight;
     if(!w||!h)return;
-    const f=r.frontier!,p=f.plan;
+    const f=r.frontier!,p=f.plan,sites=p.grid.sites;
     const points=[...p.road.map(i=>sites[i]),...r.towers];
+    if(r.purge&&p.divineLight>=0)points.push(sites[p.divineLight]);
     if(p.editing){
       for(const i of p.editArea)points.push(sites[i]);
     }else if(f.drafting||f.moving){

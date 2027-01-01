@@ -30,7 +30,7 @@ test('first challenge win awards its weapon and one bonus, leaving story progres
     const first=bank(fresh,run);
     assert.deepEqual(first.gains.unlocks,[op.gun]);
     assert.equal(first.save.career!.medals[i],3);
-    assert.deepEqual(first.save.stars,[0,0,0]);
+    assert.deepEqual(first.save.stars,[0,0,0,0]);
     assert.equal(first.gains.intel,awardIntel(run)+60);
     assert.equal(bank(first.save,run).gains.intel,awardIntel(run));
     assert.equal(unlocked({...fresh,totalKills:op.kills},op.gun),true);

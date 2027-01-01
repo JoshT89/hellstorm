@@ -6,6 +6,7 @@ import {drawDemon} from './demons';
 import {drawTurret} from './turrets';
 import {Stage} from './stage';
 import {detonate} from './attacks';
+import {drawAirAtmosphere,drawGroundAtmosphere} from './atmosphere';
 import {FrontierArt} from './frontier-art';
 import {MINE_RADIUS} from './frontier';
 
@@ -22,10 +23,11 @@ const {sin,cos,PI}=Math;
 const lights=[
   [[1588,81],[56,867]],
   [[29,17],[67,287],[54,768],[353,864],[587,17],[1076,17],[1115,878],[1534,14],[1638,861],[1651,476]],
-  [[32,110],[602,53],[919,42],[1469,69],[64,855],[720,871],[1593,887]]
+  [[32,110],[602,53],[919,42],[1469,69],[64,855],[720,871],[1593,887]],
+  [[380,82],[1260,82],[380,860],[1260,860]]
 ];
 
-const openLights=[[[1591,40]],[[1197,17],[224,886],[1454,938]],[[1140,38],[355,880],[1178,895]]];
+const openLights=[[[1591,40]],[[1197,17],[224,886],[1454,938]],[[1140,38],[355,880],[1178,895]],[[380,72],[1260,72],[380,868],[1260,868]]];
 function scenery(c:Brush,r:Run,art:Art){
   const t=r.time,ice=r.mission===1,inferno=r.mission===2;
   for(const [x,y] of (r.plan?openLights:lights)[r.mission]){
@@ -201,18 +203,20 @@ function pads(c:Brush,r:Run,art:Art,focus:Focus){
   const kind=focus.gun>=0?focus.gun:focus.pad>=0?focus.preview??-1:-1;
   if(r.plan)network(c,r,focus);
   if(active!==-1)rangeOverlay(c,r,active,kind);
+  const boardScale=r.plan?.grid.padScale??1;
   for(let i=0;i<r.pads.length;i++){
     const {x,y}=r.pads[i],chosen=i===active;
     const t=r.tower(i);
     if(t){
       const upgradable=!r.plan?.editing&&!r.frontier?.moving&&t.level<3&&r.money>=stats(t).price;
-      drawTurret(c,t,art.guns[t.kind],r.time,art.stage.poses.get(t),chosen,r.boost>0,upgradable);
+      drawTurret(c,t,art.guns[t.kind],r.time,art.stage.poses.get(t),chosen,r.boost>0,upgradable,boardScale);
       continue;
     }
     if(r.plan){
       if(chosen&&art.guns[kind]&&(r.frontier?r.frontier.canPlace(kind,i):r.plan.allows(i,kind))){
         const img=art.guns[kind];
-        if(img.naturalWidth){c.save();c.globalAlpha=.87;c.drawImage(img,x-65,y-94,130,130);c.restore()}
+        const sz=130*boardScale;
+        if(img.naturalWidth){c.save();c.globalAlpha=.87;c.drawImage(img,x-sz/2,y-94*boardScale,sz,sz);c.restore()}
       }
       continue;
     }
@@ -249,15 +253,17 @@ export function paint(c:Brush,r:Run,art:Art,focus:Focus,opts:Options){
   c.lineCap='round';c.lineJoin='round';
   const clock=r.time,stage=art.stage;
   if(r.plan&&art.scenery)drawField(c,r,art.scenery,art.frontier);
+  drawGroundAtmosphere(c,r);
   for(const s of r.scars)drawScar(c,s,clock);
   for(const f of r.fires){
     const fade=Math.min(1,f.left*2);
-    glow(c,f.x,f.y,122,'#ff3607',.75*fade);
-    arc(c,f.x,f.y,105,'#ff7e21',4,0,TAU,.6*fade);
+    const rad=f.radius??105,col=f.color??'#ff3607';
+    glow(c,f.x,f.y,rad*1.16,col,.75*fade);
+    arc(c,f.x,f.y,rad,col,4,0,TAU,.6*fade);
     for(let i=0;i<16;i++){
       const phase=(clock*2+i*.37)%1;
-      const x=f.x+Math.cos(i*2.4)*Math.sqrt(i)*23,y=f.y+sin(i*2.4)*Math.sqrt(i)*23;
-      glow(c,x,y-phase*32,16+14*(1-phase),'#ff8c17',fade*(1-phase));
+      const x=f.x+Math.cos(i*2.4)*Math.sqrt(i)*(rad*.22),y=f.y+sin(i*2.4)*Math.sqrt(i)*(rad*.22);
+      glow(c,x,y-phase*32,16+14*(1-phase),col,fade*(1-phase));
       streak(c,x,y-phase*22,x+sin(clock*9+i)*6,y-phase*41,'#ffdf60',5*fade*(1-phase));
     }
   }
@@ -270,18 +276,35 @@ export function paint(c:Brush,r:Run,art:Art,focus:Focus,opts:Options){
     const body=stage.visible(e);
     if(e.elite){
       const {x,y}=body;
-      glow(c,x,y,76,'#ffb118',.5+.15*sin(clock*7));
-      arc(c,x,y,49,'#ffd65b',4,clock*3,TAU*.78);
-      for(const side of [-1,1]){
-        streak(c,x,y-93,x+side*19,y-103,'#341417',12);
-        streak(c,x,y-93,x+side*19,y-103,'#ffdc58',6);
+      const ep=.5+.5*sin(clock*6.5+e.id);
+      glow(c,x,y,88,'#ffb118',.54+.18*ep);
+      arc(c,x,y,52+ep*5,'#ffd65b',4,clock*3,TAU*.78,.62);
+      arc(c,x,y,62,'#ff6e24aa',2.5,-clock*2.2,TAU*.66,.62);
+      // Rising gold-crimson embers around elite champion.
+      for(let i=0;i<4;i++){
+        const u=(clock*1.3+i*.25+e.id*.17)%1;
+        const ex=x+cos(i*1.9+clock*3)*34;
+        const ey=y-10-u*96;
+        oval(c,ex,ey,3*(1-u),4.5*(1-u),i%2?'#ffd85c':'#ff5a22');
       }
+      // Floating horned crown chevron above the HP bar.
+      const cy=y-102+sin(clock*5+e.id)*3;
+      c.save();
+      c.beginPath();
+      c.moveTo(x-16,cy+6);c.lineTo(x-20,cy-9);c.lineTo(x-8,cy-1);
+      c.lineTo(x,cy-13);c.lineTo(x+8,cy-1);c.lineTo(x+20,cy-9);c.lineTo(x+16,cy+6);
+      c.closePath();
+      c.fillStyle='#ffcf42';c.strokeStyle='#2b0d10';c.lineWidth=3.5;
+      c.fill();c.stroke();
+      c.restore();
     }
     drawDemon(c,body,art.foes[e.kind],clock,opts.gore);
   }
   for(const f of r.effects)if(f.type!=='text')effects(c,f);
   stage.air(c,clock,opts.gore);
   art.frontier?.airdrop(c,r);
+  art.frontier?.drawDivineLight(c,r);
+  drawAirAtmosphere(c,r,stage.impactFlash,opts);
   // Subtle crimson carnage edge pulse during intense demonic slaughter!
   if(opts.gore&&r.carnage>.18){
     const alpha=clamp((r.carnage-.18)*.26,0,.22);
@@ -293,6 +316,7 @@ export function paint(c:Brush,r:Run,art:Art,focus:Focus,opts:Options){
     c.fillRect(0,0,W,H);
     c.restore();
   }
+  stage.overlay(c,clock);
   for(const f of r.effects)if(f.type==='text')effects(c,f);
   if(focus.target&&focus.aim)target(c,focus.aim,clock);
 }

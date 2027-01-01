@@ -1,7 +1,7 @@
 // Reproducible input-only playthroughs. Run with tsx tools/frontier-balance.ts [seedCount].
 import {Run,distance,stats} from '../game/sim';
 import type {Loadout} from '../game/career';
-import {levels,missions} from '../game/data';
+import {isBoss,levels,missions} from '../game/data';
 import {adjacent,sites} from '../game/route';
 import {radius,minimum} from '../game/planning';
 import {isTrap,AMMO,CORE,REPAIR} from '../game/frontier';
@@ -22,7 +22,7 @@ function choose(r:Run,strong:boolean){
     if(k===AMMO||k===CORE)return r.towers.length>=5?10:2;
     if(isTrap(k))return 3;
     if(k===1&&!r.towers.some(t=>t.kind===1)&&r.wave>0)return 8;
-    return [4,3,6,8,4,9,7,10,9,6,5,11,9,8][k];
+    return [4,3,6,8,4,9,7,10,9,6,5,11,9,8,10,8,9,9,8,10][k];
   }):ids[0];
   if(!f.deck.includes(id))f.redraw();
   if(id>=AMMO)return f.choose(id);
@@ -74,8 +74,8 @@ export function playFrontier(mission:number,difficulty:number,seed:number,strong
       const leader=r.enemies.reduce((a,b)=>a.dist>b.dist?a:b);
       const danger=leader.dist/r.route.at(-1)!.dist;
       if(danger>(strong?.78:.90))r.activate(0,leader);
-      if(r.enemies.some(e=>e.kind>=9&&e.dist>250)||
-        strong&&r.enemies.length>=6&&danger>.5&&!r.queue.some(e=>e.kind>=9))r.activate(1);
+      if(r.enemies.some(e=>isBoss(e.kind)&&e.dist>250)||
+        strong&&r.enemies.length>=6&&danger>.5&&!r.queue.some(e=>isBoss(e.kind)))r.activate(1);
     }
     r.step(1/60);
   }

@@ -4,7 +4,7 @@ import {Run,type Unit} from '../game/sim';
 import {loadArt} from '../game/paint';
 import {drawDemonPortrait} from '../game/demons';
 import {drawTurret} from '../game/turrets';
-import {foes,guns} from '../game/data';
+import {foes,guns,isAir} from '../game/data';
 import {glow,noise,oval,warmAtlas,type Brush} from '../game/ink';
 import {Stage} from '../game/stage';
 import {audio} from '../game/audio';
@@ -12,7 +12,7 @@ import {isTrap,reward,SNARE,MINE} from '../game/frontier';
 import {sites} from '../game/route';
 import {detonate} from '../game/attacks';
 
-const shots=[6,2,1,2,4,1,2,11,1,1,3,3,3,2];
+const shots=[6,2,1,2,4,1,2,11,1,1,3,3,3,2,2,2,2,3,2,4];
 const width=540,height=314;
 function ambient(c:Brush,time:number,color:string){
   glow(c,270,155,276,color,.19);
@@ -30,14 +30,17 @@ function monster(c:Brush,art:Art,e:Unit,t:number,gore:boolean){
   e.age=t+1.3;
   e.pulse=(t+1.3)%(k===6?2:4);
   const charging=k===9&&e.age%5>=3.8;
-  const frenzy=(k===7||k===11)&&t%4>2;
+  const frenzy=(k===7||k===11||k===16)&&t%4>2;
   e.hp=e.max*(frenzy?.4:1);
+  if(k===15)e.shield=1;
+  if(k===18)e.molted=t%5>2.5;
+  if(k===19)e.aegis=t%4>2?1:0;
   e.dist=t*foes[k].speed;
   if(k===9)e.dist+=foes[k].speed*1.35*(Math.floor(e.age/5)*1.2+Math.max(0,e.age%5-3.8));
   if(k===7||k===11)e.dist+=foes[k].speed*(k===7?1:.48)*(Math.floor(t/4)*2+Math.max(0,t%4-2));
   c.save();
-  c.translate(260+(charging?29:0)+Math.sin(.9*t)*15,k===3?283:262);
-  const scale=(k===3?209:223)/foes[k].size;
+  c.translate(260+(charging?29:0)+Math.sin(.9*t)*15,isAir(k)?283:262);
+  const scale=(isAir(k)?209:223)/foes[k].size;
   c.scale(scale,scale);
   drawDemonPortrait(c,e,art.foes[k],t,gore);
   c.restore();
@@ -52,7 +55,7 @@ function range(k:number,audible:boolean,art:Art){
   const close=k===4||k===10||k===13;
   const multi=k===3||k===8||k===11||k>=12;
   tower.x=close?925:980;tower.y=224;
-  const count=k===8?4:k===3||k>=12?3:k===11?2:1;
+  const count=k===8||k===17?4:k===3||k>=12&&k!==15&&k!==16?3:k===11?2:1;
   const start=close?741:k===1?745:699;
   for(let i=0;i<count;i++){
     const e=r.spawn(k===12?3:multi?[0,1,7,0][i]:2,210-i);

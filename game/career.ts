@@ -1,4 +1,4 @@
-import {guns,type Group,type Profile} from './data';
+import {guns,missions,type Group,type Profile} from './data';
 import {awardIntel} from './research';
 import {rank,ranks} from './expedition';
 
@@ -38,14 +38,37 @@ export const operations:Operation[]=[
   {name:'Meat grinder',map:1,gun:13,kills:240,
     rule:'Hold the switchback against tight packs. Place Breach Hammer on a bend and Hell Saw on the road.',
     groups:[[[0,10,.55]],[[1,7,.45],[0,8,.38]],[[2,3],[0,11,.3]],[[4,5],[1,8,.4]],
-      [[4,5],[7,8,.38],[2,6],[5,8,.36]],[[8,7,.56],[6,4],[4,7,.4],[5,15,.3],[7,12,.28]]]}
+      [[4,5],[7,8,.38],[2,6],[5,8,.36]],[[8,7,.56],[6,4],[4,7,.4],[5,15,.3],[7,12,.28]]]},
+  {name:'Solar verdict',map:3,gun:14,kills:45,
+    rule:'Scorch the caldera approach. Sunlance punishes burning packs in Olympus Sanctum.',
+    groups:[[[0,8,.62]],[[0,9,.45],[1,4]],[[2,2],[0,10,.42]],[[4,3],[1,7,.4]],[[2,4],[6,2],[0,10,.4]]]},
+  {name:'Iron tow',map:0,gun:15,kills:70,
+    rule:'Armoured brutes march straight for the bunker. Reel them back with Harpoon.',
+    groups:[[[2,2],[0,6]],[[2,3],[1,5]],[[8,1],[2,3],[0,8]],[[2,5],[6,2]],[[8,3],[2,4],[1,8]]]},
+  {name:'Crucible line',map:3,gun:16,kills:120,
+    rule:'Hold the rim with persistent magma pools. Watch crowds dissolve along the bend.',
+    groups:[[[0,9,.52]],[[1,7,.45],[0,9,.4]],[[4,3],[0,10,.38]],[[7,8,.42],[2,3]],[[4,4],[2,5],[1,10,.38]]]},
+  {name:'Glass choir',map:1,gun:17,kills:190,
+    rule:'Chain crystalline ricochets across tight clusters and shatter frozen packs.',
+    groups:[[[0,10,.48]],[[1,6,.44],[3,5]],[[2,3],[0,11,.38]],[[3,8,.44],[7,6]],[[2,4],[3,9,.4],[1,9]]]},
+  {name:'War cadence',map:2,gun:18,kills:290,
+    rule:'Anchor your line with War Drum to accelerate every neighbouring turret.',
+    groups:[[[0,8,.55]],[[1,6],[2,2]],[[4,3],[0,10,.4]],[[7,7],[6,2],[2,3]],[[8,2],[4,4],[1,10]]]},
+  {name:'Wing command',map:3,gun:19,kills:420,
+    rule:'Intercept fast flyers and runners with twin autonomous Valkyrie drones.',
+    groups:[[[3,6,.68]],[[3,8,.48],[1,5]],[[0,9,.4],[3,9]],[[2,3],[3,11,.42]],[[3,12,.4],[6,2],[1,9]]]}
 ];
 
+function padArray(arr:number[]|undefined,len:number){
+  return Array.from({length:len},(_,i)=>arr?.[i]??0);
+}
 export function migrate(s:Profile):Profile{
-  if(s.career?.licences)return s;
+  const n=missions.length;
+  const base={...s,stars:padArray(s.stars,n),best:padArray(s.best,n),routeBest:padArray(s.routeBest,n),frontierBest:padArray(s.frontierBest,n),purgeBest:padArray(s.purgeBest,n)};
+  if(base.career?.licences)return {...base,career:{...base.career,tour:padArray(base.career.tour,n)}};
   const prior=[24,60,110,170,260,380];
-  const licences=operations.filter((_,i)=>s.totalKills>=prior[i]).map(o=>o.gun);
-  return {...s,career:{...career(s),deck:s.career?.deck??starter,licences}};
+  const licences=operations.slice(0,6).filter((_,i)=>base.totalKills>=prior[i]).map(o=>o.gun);
+  return {...base,career:{...career(base),deck:base.career?.deck??starter,licences}};
 }
 export const unlocked=(s:Profile,i:number)=>starter.includes(i)||s.career?.licences?.includes(i)||operations.some((op,j)=>
   op.gun===i&&(s.totalKills>=op.kills||!!s.career?.medals[j]));
@@ -53,7 +76,7 @@ export function career(s:Profile):Career{
   const c=s.career;
   const deck=Array.from(new Set([...(c?.deck??[]),...starter])).filter(i=>unlocked(s,i)).slice(0,6);
   return {deck,mastery:guns.map((_,i)=>c?.mastery[i]??0),medals:operations.map((_,i)=>c?.medals[i]??0),
-    waves:c?.waves??0,salvage:c?.salvage??0,tour:c?.tour?.slice()??[0,0,0],licences:c?.licences??[]};
+    waves:c?.waves??0,salvage:c?.salvage??0,tour:padArray(c?.tour,missions.length),licences:c?.licences??[]};
 }
 export function prepare(s:Profile,operation?:number,tour=false):Loadout{
   const {deck,mastery}=career(s);
@@ -67,7 +90,7 @@ export function prepare(s:Profile,operation?:number,tour=false):Loadout{
   return {deck,mastery:s.useResearch?mastery:[],operation,tour,rank:s.useResearch?rank(s.career?.waves??0):0};
 }
 
-export type Checkpoint={mission:number; difficulty:number; operation?:number; tour?:boolean; endless:boolean; mode:'frontier'|'custom'|'classic';
+export type Checkpoint={mission:number; difficulty:number; operation?:number; tour?:boolean; endless:boolean; mode:'frontier'|'custom'|'classic'|'purge';
   won:boolean; stars:number; kills:number; cleared:number; reclaimed:number; guns:number[];contractWon?:boolean};
 export type Gains={intel:number;unlocks:number[];promotions:number[];promotion?:string;goal:string};
 export function goal(s:Profile){
@@ -79,8 +102,9 @@ export function goal(s:Profile){
 // Score cumulative stats once per run by banking the difference between
 // checkpoints. A defeat after a cleared wave gives only its additional kills.
 export function bank(s:Profile,run:Checkpoint,prev?:Checkpoint):{save:Profile;gains:Gains}{
+  const n=missions.length;
   const c=career(s);
-  const next={...s,career:c,stars:s.stars.slice(),best:s.best.slice(),routeBest:s.routeBest.slice(),frontierBest:s.frontierBest.slice()};
+  const next={...s,career:c,stars:padArray(s.stars,n),best:padArray(s.best,n),routeBest:padArray(s.routeBest,n),frontierBest:padArray(s.frontierBest,n),purgeBest:padArray(s.purgeBest,n)};
   const waves=run.cleared-(prev?.cleared??0);
   c.waves+=waves;
   c.salvage+=run.reclaimed-(prev?.reclaimed??0);
@@ -94,7 +118,12 @@ export function bank(s:Profile,run:Checkpoint,prev?:Checkpoint):{save:Profile;ga
     if(proficiency(c.mastery[id])>before)promotions.push(id);
   }
   const m=run.mission;
-  if(run.operation!==undefined){
+  if(run.mode==='purge'){
+    if(run.won){
+      if(!next.purgeBest[m])intel+=90;
+      next.purgeBest[m]=next.purgeBest[m]?Math.min(next.purgeBest[m],Math.max(1,run.cleared)):Math.max(1,run.cleared);
+    }
+  }else if(run.operation!==undefined){
     if(run.won){
       if(!c.medals[run.operation])intel+=60;
       c.medals[run.operation]=Math.max(c.medals[run.operation],run.stars);

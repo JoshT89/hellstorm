@@ -1,24 +1,27 @@
-import { foes, guns, missions, powers, type Coord, type Group, type Point } from "./data";
+import { bossIds, foes, guns, isAir, isBoss, missions, powers, type Coord, type Group, type Point } from "./data";
+import { evaluateReaction } from "./reactions";
 import {Plan,minimum,radius} from "./planning";
 import {tour} from './expedition';
-import {adjacent,sites} from "./route";
-import {FrontierPlan} from "./frontier-plan";
+import {STANDARD_GRID} from "./grid";
+import {FrontierPlan,purgeBoards} from "./frontier-plan";
 import {Frontier,encounters} from "./frontier";
 import {operations,proficiency,type Loadout} from "./career";
 import {computeResearch,type ResearchBonuses,type ResearchLevels} from "./research";
 
-export type Sound = "boom"|"click"|"build"|"alarm"|"wave"|"win"|"lose"|"power"|"supply"|"deal"|"snare"|"saw";
+export type Sound = "boom"|"click"|"build"|"alarm"|"wave"|"win"|"lose"|"power"|"supply"|"deal"|"snare"|"saw"|"chrono"|"pyre"|"purge";
 export type Unit = Point & {
   pushes?:number;
   id:number; kind:number; hp:number; max:number; dist:number; face:number;
   slow:number; burn:number; burnDps:number; acid:number; flash:number; age:number; pulse:number; spawned:boolean;
-  mutated?:boolean; elite?:number; bypass?:boolean; brittle?:number;
+  mutated?:boolean; elite?:number; bypass?:boolean; brittle?:number; stasis?:number;
+  shield?:number; shieldDown?:number; stagger?:number; aegis?:number; aegisStage?:number; antiHeal?:number; molted?:boolean; surge?:number;
 };
 export type Tower = Point & {
   pad:number; kind:number; level:number; path:number; target:number; cost:number; cooldown:number;
   face:number; flash:number; mark:number; heat:number; kills:number; linked?:boolean;
   evolution?:number; shots?:number; crossfire?:boolean; sightline?:boolean;
   damage?:number; bonus?:number; haste?:number;
+  auraBonus?:number; auraHaste?:number; auraTimer?:number;
   researchBonus?:number; linkHaste?:number; linkedPair?:boolean; stun?:number; stunImmunity?:number;
 };
 export type Fx = Point & {
@@ -37,20 +40,21 @@ export interface CombatListener {
   volley(t:Tower, targets:Unit[], radius:number, at:number):void;
   wound(e:Unit, source:Tower|undefined, fraction:number, bounty:number, at:number, burn:boolean):void;
   creature(e:Unit, action:"spawn"|"skill", at:number):void;
+  react?(e:Unit, text:string, color:string, stroke:string, at:number):void;
 }
 export const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const point=([x,y]:Coord)=>({x,y});
 const round=(n:number)=>Math.round(n/5)*5;
 // Ground weapons cannot acquire flyers or hit them through secondary damage.
-const missesAir=(tower:Tower|undefined,e:Unit)=>e.kind===3&&(tower?.kind===2||tower?.kind===13);
+const missesAir=(tower:Tower|undefined,e:Unit)=>isAir(e.kind)&&(tower?.kind===2||tower?.kind===13);
 
 export function stats(t:Tower) {
   const g=guns[t.kind], force=t.path===1, tuned=t.path===2;
   return {
-    power:Math.round(g.damage*(t.sightline?1.2:1)*(force?1.9:1)*(t.level===3?1.8:1)*(1+(t.bonus??0))*(1+(t.researchBonus??0))),
+    power:Math.round(g.damage*(t.sightline?1.2:1)*(force?1.9:1)*(t.level===3?1.8:1)*(1+(t.bonus??0)+(t.auraBonus??0))*(1+(t.researchBonus??0))),
     range:Math.round(radius(t.kind,!!t.linked)*(tuned?1.28:1)*(t.level===3?1.1:1)),
     min:minimum(t.kind,!!t.linked),
-    delay:g.delay/(tuned?1.45:1)/(1+(t.crossfire?.18:0)+(t.haste??0)+(t.linkHaste??0)),
+    delay:g.delay/(tuned?1.45:1)/(1+(t.crossfire?.18:0)+(t.haste??0)+(t.linkHaste??0)+(t.auraHaste??0)),
     price:round(g.cost*(t.level===1?.9:1.45)), refund:Math.floor(t.cost*.8)
   };
 }
@@ -72,7 +76,9 @@ export class Run {
   maxLives:number;
   shield=false;
   defeatHint='';
-  fires:(Point & {left:number;power:number;t:Tower})[]=[];
+  purgeTimer=0;
+  readonly purge:boolean;
+  fires:(Point & {left:number;power:number;t:Tower;radius?:number;slow?:boolean;color?:string})[]=[];
   queue:{at:number;kind:number;dist?:number;elite?:number;bypass?:boolean}[]=[];
   time=0; elapsed=0; wave=0; lives=20; money:number; kills=0; total=0;
   id=0; shake=0; charge=[0,0]; boost=0; countdown=0; mod=-1;
@@ -80,12 +86,15 @@ export class Run {
   listener?:CombatListener;
   plan?:Plan;
   frontier?:Frontier;
+  get purging(){return this.purgeTimer>0&&!this.complete}
   get operation(){return this.loadout?.operation===undefined?undefined:operations[this.loadout.operation]}
-  constructor(public mission:number,public endless:boolean,public difficulty:number,custom=false,frontier=false,seed=Math.random()*4294967296,research?:ResearchLevels,public loadout?:Loadout) {
+  constructor(public mission:number,public endless:boolean,public difficulty:number,custom=false,frontier=false,seed=Math.random()*4294967296,research?:ResearchLevels,public loadout?:Loadout,purge=false) {
+    this.purge=purge;
+    if(purge){frontier=true;custom=true;endless=true}
     this.bonuses=computeResearch(research);
     this.maxLives=20+this.bonuses.bunkerBonus;
     this.lives=this.maxLives;
-    this.map=missions[mission];
+    this.map=missions[mission]??missions[0];
     this.money=this.map.funds+(difficulty===0?115:0)+this.bonuses.startCredits;
     this.pads=this.map.pads.map(point);
     let dist=0;
@@ -96,21 +105,45 @@ export class Run {
     });
     if(frontier){
       this.map={...this.map,waves:encounters(this.map.waves,mission)};
+      if(purge){
+        this.map={...this.map,name:this.map.name+' · Purge',ending:'The Divine Light surged down the highway and shattered the Hellgate forever.'};
+      }
       const op=this.operation;
       if(loadout?.tour&&!op&&!endless)this.map={...this.map,...tour[mission]};
       this.shield=(loadout?.rank??0)>=3;
       if(op)this.map={...this.map,waves:op.groups,name:op.name,ending:'Challenge clear. '+guns[op.gun].name+' is available in the Armoury.'};
-      this.pads=sites;
       this.plan=new FrontierPlan(this);
+      this.pads=this.plan.grid.sites;
       this.route=this.plan.line;
-      this.build([18,47,39][mission],0);
-      this.money=[110,50,15][difficulty]+this.bonuses.startCredits+(op?90:0)+((loadout?.rank??0)>=1?30:0);
+      const startPad=purge?(purgeBoards[mission]??purgeBoards[0]).starterPad:([18,47,39,18][mission]??18);
+      this.build(startPad,0);
+      this.money=[110,50,15][difficulty]+this.bonuses.startCredits+(op?90:0)+((loadout?.rank??0)>=1?30:0)+(purge?40:0);
       this.frontier=new Frontier(this,seed);
       this.refreshSynergies();
     }else if(custom){
-      this.pads=sites;
+      this.pads=STANDARD_GRID.sites;
       this.plan=new Plan(this);
       this.route=this.plan.line;
+    }
+  }
+  triggerDivinePurge(){
+    if(!this.purge||this.purgeTimer>0||this.complete)return;
+    this.purgeTimer=0.001;
+    this.shake=18;
+    this.carnage=1;
+    this.queue=[];
+    this.sound("purge");
+    const light=(this.plan as FrontierPlan)?.divineLight;
+    if(light!==undefined&&light>=0){
+      const lp=this.plan!.grid.sites[light];
+      this.effect(lp,"rune","#fff3a0",1.8,{size:220});
+      this.effect(lp,"text","#fff9c4",2.4,{text:"DIVINE PURGE!"});
+    }
+    for(const e of [...this.enemies]){
+      if(e.hp>0){
+        this.effect(e,"pulse","#ffe87c",.7,{size:100});
+        this.hit(e,e.max*2);
+      }
     }
   }
   get complete() { return this.phase==="victory"||this.phase==="defeat"; }
@@ -129,13 +162,16 @@ export class Run {
       return list;
     };
     if(!this.endless)return augment(this.map.waves[i-1]);
-    const pack:Group[]=[[0,10,.8],[1,7],[2,4],[3,8],[4,5],[5,9],[6,3],[7,8],[8,4]];
+    const pack:Group[]=[
+      [0,10,.8],[1,7],[2,4],[3,8],[4,5],[5,9],[6,3],[7,8],[8,4],
+      [12,3,1.2],[13,7,.52],[14,3,1.3],[15,6,.55],[16,4,.9]
+    ];
     const list:Group[]=[];
     for(let n=0;n<Math.min(7,Math.ceil(i/2));n++){
-      const [kind,count,gap]=pack[(i-1-n)%Math.min(i,9)];
+      const [kind,count,gap]=pack[(i-1-n)%Math.min(i,pack.length)];
       list.push([kind,Math.ceil(count*(1+Math.min(.65,i*.027))),gap??Math.max(.32,.7-i*.025)]);
     }
-    if(i%5===0)list.splice(1,0,[9+((i/5-1)%3),Math.ceil(i/20),2]);
+    if(i%5===0)list.splice(1,0,[bossIds[(i/5-1)%bossIds.length],Math.ceil(i/20),2]);
     return augment(list);
   }
   get scale(){
@@ -171,11 +207,12 @@ export class Run {
       t.linkedPair=paired.has(t.pad);
       if(this.frontier){
         const road=this.frontier.plan.road;
-        t.crossfire=adjacent(t.pad).filter(i=>road.includes(i)).length>=2;
+        const grid=this.frontier.plan.grid;
+        t.crossfire=grid.adjacent(t.pad).filter(i=>road.includes(i)).length>=2;
         const {min,range}=stats(t);
         t.sightline=this.plan?.links.get(t.pad)?.type==='rear'&&road.some((id,i)=>
           i>=2&&id-road[i-1]===road[i-1]-road[i-2]&&road.slice(i-2,i+1).every(cell=>{
-            const d=distance(t,sites[cell]);return d>=min&&d<=range;
+            const d=distance(t,grid.sites[cell]);return d>=min&&d<=range;
           }));
       }
       t.linkHaste=t.linkedPair?this.bonuses.linkHasteBonus:0;
@@ -237,7 +274,7 @@ export class Run {
     this.queue=[];
     for(const [kind,count,interval] of this.groups){
       for(let j=0;j<count;j++){
-        const flank=ambush&&kind<9&&this.queue.length%3===1;
+        const flank=ambush&&!isBoss(kind)&&this.queue.length%3===1;
         this.queue.push({kind,at,dist:flank?ambush.dist:0});
         at+=interval??.65;
       }
@@ -245,7 +282,7 @@ export class Run {
     }
     const f=this.frontier;
     if(f){
-      const lane=this.queue.filter(q=>q.kind<9&&!q.dist);
+      const lane=this.queue.filter(q=>!isBoss(q.kind)&&!q.dist);
       if(f.plan.fork)lane.forEach((q,i)=>q.bypass=i%3===2);
       if(f.elite&&lane.length){
         const index=[0,Math.floor(lane.length/2),lane.length-1][f.variant];
@@ -272,19 +309,20 @@ export class Run {
     // Return-tour siege leaders appear before the player has a full battery.
     const earlySiege=this.loadout?.tour&&this.wave<this.map.waves.length;
     const strength=earlySiege?Math.min(1,this.wave*.113):1;
-    const bossMultiplier=this.operation?.boss??(this.frontier?(1.9+.35*this.mission)*(this.difficulty===0?.58:1)*strength:1.25+.31*this.mission);
-    const hp=Math.round(foes[kind].hp*([1,1.6,2,3][elite])*(kind>=9&&!this.endless ? bossMultiplier*[.69,1,1.42][this.difficulty] : this.scale));
-    const e:Unit={kind,bypass,elite,id:++this.id,x:0,y:0,hp,max:hp,dist,face:1,slow:0,burn:0,burnDps:0,acid:0,age:0,pulse:0,flash:0,spawned};
+    const bossMultiplier=this.operation?.boss??(this.frontier?(1.9+.35*this.mission)*(this.difficulty===0?.58:1)*strength:1.25+.31*Math.min(this.mission,2));
+    const hp=Math.round(foes[kind].hp*([1,1.6,2,3][elite])*(isBoss(kind)&&!this.endless ? bossMultiplier*[.69,1,1.42][this.difficulty] : this.scale));
+    const e:Unit={kind,bypass,elite,id:++this.id,x:0,y:0,hp,max:hp,dist,face:1,slow:0,burn:0,burnDps:0,acid:0,age:0,pulse:0,flash:0,spawned,shield:kind===15?1:0};
     this.position(e);
     this.enemies.push(e);
     this.listener?.creature(e,"spawn",this.time);
     if(spawned)this.effect(e,"spawn","#ef3459",.45,{size:70});
-    if(kind>=9){
+    if(isBoss(kind)){
       this.shake=Math.max(this.shake,9);
+      const alertColor=kind===9?"#ff7d24":kind===10?"#ffd147":kind===17?"#e61a38":kind===18?"#92ff2e":kind===19?"#ffb830":"#ff2442";
       this.alert={
         title:foes[kind].name,
         subtitle:foes[kind].trait+" · Battlefield hazard incoming",
-        color:kind===9?"#ff7d24":kind===10?"#ffd147":"#ff2442",
+        color:alertColor,
         left:3.4,duration:3.4
       };
       this.effect(e,"rune",this.alert.color,.95,{size:148});
@@ -293,13 +331,27 @@ export class Run {
   }
   hit(e:Unit,damage:number,t?:Tower,area=false,burn=false){
     if(e.hp<=0||missesAir(t,e))return;
-    const armour=t&&![3,5,7].includes(t.kind)&&!(t.kind===13&&t.evolution===2)?Math.max(foes[e.kind].armour,e.elite===2?.45:0):0;
+    let reactionMult=1;
+    if(t&&!burn){
+      const rx=evaluateReaction(e,t.kind);
+      reactionMult=rx.mult;
+      if(rx.apply)rx.apply(e);
+      if(rx.heal)e.hp=Math.min(e.max,e.hp+rx.heal);
+      if(rx.shatterAegis){
+        damage+=400;
+        this.shake=Math.max(this.shake,10);
+        this.effect(e,"rune","#fff08c",.9,{size:150});
+        this.sound("chrono");
+      }
+      if(rx.callout)this.listener?.react?.(e,rx.callout.text,rx.callout.color,rx.callout.stroke,this.time);
+    }
+    const armour=t&&![3,5,7,15].includes(t.kind)&&!(t.kind===13&&t.evolution===2)&&!(t.kind===17&&t.evolution===2)&&!(t.kind===19&&t.evolution===2)?Math.max(foes[e.kind].armour,e.elite===2?.45:0):0;
     if(e.slow>0&&t?.kind===2)damage*=1.25;
     if((e.brittle??0)>0)damage*=1.3;
     const apExtra=(this.mod===0?.35:0)+this.bonuses.armourBonus;
-    const bonus=(foes[e.kind].armour||e.kind>=9)?1+apExtra:1;
+    const bonus=(foes[e.kind].armour||isBoss(e.kind))?1+apExtra:1;
     const previous=e.hp;
-    e.hp=Math.max(0,e.hp-damage*bonus*(e.acid>0?1.35:1-armour)*(area&&e.kind===3?.5:1));
+    e.hp=Math.max(0,e.hp-damage*reactionMult*bonus*(e.acid>0?1.35:1-armour)*(area&&isAir(e.kind)?.5:1));
     const fraction=(previous-e.hp)/e.max;
     if(t)t.damage=(t.damage??0)+previous-e.hp;
     if(e.hp>0){
@@ -309,7 +361,7 @@ export class Run {
       return;
     }
     this.kills++;
-    this.carnage=Math.min(1,this.carnage+(e.kind>=9?.85:.14));
+    this.carnage=Math.min(1,this.carnage+(isBoss(e.kind)?.85:.14));
     this.streak++;
     this.streakTimer=1.85;
     if(this.streak>this.bestStreak)this.bestStreak=this.streak;
@@ -321,8 +373,12 @@ export class Run {
       if((this.loadout?.rank??0)>=2)this.charge=this.charge.map(n=>Math.max(0,n-5));
     }
     this.listener?.wound(e,t,fraction,bounty,this.time,burn);
-    if(e.kind>=9)this.effect(e,"rune","#ff2230",1.05,{size:170});
+    if(isBoss(e.kind))this.effect(e,"rune","#ff2230",1.05,{size:170});
     if(e.kind===4)for(const back of [0,51])this.spawn(0,Math.max(0,e.dist-back),true,e.bypass);
+    if(e.kind===12){
+      if(e.burn>0||e.acid>0)this.effect(e,"text","#ffbd52",1.2,{text:"CAUTERIZED!"});
+      else for(const back of [0,46])this.spawn(7,Math.max(0,e.dist-back),true,e.bypass);
+    }
   }
   activate(index:number,pos?:Point){
     if(this.phase!=="wave"||this.charge[index]!==0||this.operation?.blackout)return false;
@@ -350,7 +406,7 @@ export class Run {
     });
     if(!candidates.length){t.heat=0;return}
     candidates.sort((a,b)=>t.target===0?b.dist-a.dist:t.target===1?b.hp-a.hp:t.target===2?a.dist-b.dist:distance(t,a)-distance(t,b));
-    if(k===12)candidates.sort((a,b)=>Number(b.kind===3)-Number(a.kind===3));
+    if(k===12)candidates.sort((a,b)=>Number(isAir(b.kind))-Number(isAir(a.kind)));
     const first=candidates[0];
     t.cooldown+=delay;
     t.face=first.x<t.x?1:-1;t.flash=.13;
@@ -358,6 +414,7 @@ export class Run {
     const blast=(size:number)=>this.enemies.filter(e=>e.hp>0 && distance(first,e)<=size);
     const a=t.evolution===1,b=t.evolution===2;
     const ignite=(e:Unit,seconds:number,dps:number)=>{
+      if(e.kind===14)return;
       e.burn=Math.max(e.burn,seconds);
       e.burnDps=Math.max(e.burnDps,dps);
     };
@@ -430,11 +487,11 @@ export class Run {
       case 7:
         t.heat=t.mark===first.id?Math.min(a?4:2,t.heat+delay):b?1:0;
         t.mark=first.id;this.hit(first,power*(1+t.heat),t);break;
-      case 8:for(const e of candidates.slice(0,a?7:4)){if(e!==first)targets.push(e);this.hit(e,power*(b&&e.kind>=9?2:1),t)}break;
+      case 8:for(const e of candidates.slice(0,a?7:4)){if(e!==first)targets.push(e);this.hit(e,power*(b&&isBoss(e.kind)?2:1),t)}break;
       case 9:for(const e of blast(a?200:125)){
-        if(b&&e.kind!==3&&e.kind!==5)e.slow=Math.max(e.slow,2);
+        if(b&&!isAir(e.kind)&&e.kind!==5)e.slow=Math.max(e.slow,2);
         this.hit(e,power,t,true);
-        if(e.hp>0&&e.kind<9&&e.kind!==3&&(e.pushes??0)<5){
+        if(e.hp>0&&!isBoss(e.kind)&&!isAir(e.kind)&&(e.pushes??0)<5){
           e.pushes=(e.pushes??0)+1;
           e.dist=Math.max(0,e.dist-78);
           this.position(e);
@@ -450,19 +507,19 @@ export class Run {
         const next=b?first:candidates[1]??first;
         targets.push(next);
         for(const e of [first,next]){
-          this.hit(e,power*(e.kind>=9?1.35:1),t);
+          this.hit(e,power*(isBoss(e.kind)?1.35:1),t);
           if(a)for(const other of this.enemies)if(e!==other&&distance(e,other)<85)this.hit(other,power*.5,t,true);
         }
         break;
       }
       case 12:{
-        if(first.kind===3){
-          for(const e of blast(a?190:110))if(e.kind===3)this.hit(e,power*2,t);
+        if(isAir(first.kind)){
+          for(const e of blast(a?190:110))if(isAir(e.kind))this.hit(e,power*2,t);
         }else this.hit(first,power,t);
         const second=b&&candidates.slice(1).find(e=>e.hp>0);
         if(second){
           targets.push(second);
-          this.hit(second,power*(second.kind===3?2:1),t);
+          this.hit(second,power*(isAir(second.kind)?2:1),t);
         }
         break;
       }
@@ -470,12 +527,106 @@ export class Run {
         const aim=Math.atan2(first.y-t.y,first.x-t.x);
         for(const e of candidates){
           if(Math.cos(aim-Math.atan2(e.y-t.y,e.x-t.x))<.84)continue;
-          this.hit(e,power*(distance(e,t)<=175?1.6:1)*(b&&e.kind>=9?1.5:1),t,true);
-          if(a&&e.hp>0&&e.kind<9&&(e.pushes??0)<5){
+          this.hit(e,power*(distance(e,t)<=175?1.6:1)*(b&&isBoss(e.kind)?1.5:1),t,true);
+          if(a&&e.hp>0&&!isBoss(e.kind)&&(e.pushes??0)<5){
             e.pushes=(e.pushes??0)+1;
             e.dist=Math.max(0,e.dist-65);
             this.position(e);
           }
+        }
+        break;
+      }
+      case 14:{
+        // Sunlance: orbital solar pillar scorches clusters, hits burning foes +40%.
+        const rad=a?155:95;
+        const strikeAt=(center:Unit)=>{
+          for(const e of this.enemies){
+            if(e.hp<=0||distance(center,e)>rad)continue;
+            const bonus=e.burn>0?1.4:1;
+            this.hit(e,power*bonus,t,true);
+            if(e.kind!==8)ignite(e,3,power*.45);
+          }
+          if(a)this.fires.push({x:center.x,y:center.y,left:3.5,power:power*.35,t,radius:155,color:'#ffd94a'});
+        };
+        strikeAt(first);
+        if(b){
+          const second=candidates.filter(e=>e!==first&&e.hp>0).sort((u,v)=>v.hp-u.hp)[0];
+          if(second){targets.push(second);strikeAt(second)}
+        }
+        break;
+      }
+      case 15:{
+        // Harpoon: ignores armour, inflicts heavy bleed, yanks ground foes backward.
+        const yank=(e:Unit,dist:number,mult:number)=>{
+          this.hit(e,power*mult*(b&&(isBoss(e.kind)||e.elite)?2.2:1),t);
+          if(e.kind!==8)ignite(e,3.5,power*(b?1:.5));
+          if(e.hp>0&&!isBoss(e.kind)&&!isAir(e.kind)&&(e.pushes??0)<5){
+            e.pushes=(e.pushes??0)+1;
+            e.dist=Math.max(0,e.dist-dist);
+            this.position(e);
+          }
+        };
+        yank(first,95,1);
+        if(a){
+          const extras=candidates.filter(e=>e!==first&&e.hp>0&&distance(e,first)<=165).slice(0,2);
+          for(const extra of extras){targets.push(extra);yank(extra,65,.75)}
+        }
+        break;
+      }
+      case 16:{
+        // Magma Vat: lobs bubbling lava that leaves persistent burning pools.
+        const rad=a?140:100;
+        for(const e of blast(rad)){
+          if(b)e.acid=Math.max(e.acid,4);
+          this.hit(e,power,t,true);
+          if(e.kind!==8)ignite(e,2.5,power*.35);
+        }
+        this.fires.push({x:first.x,y:first.y,left:a?5.5:3.2,power:power*.42,t,radius:rad,slow:a,color:'#ff5214'});
+        break;
+      }
+      case 17:{
+        // Prism Disc: ricochets between nearby enemies, +50% shatter vs chilled/brittle.
+        const chain:Unit[]=[first];
+        const maxHits=a?7:4;
+        for(let i=0;i<maxHits;i++){
+          const e=chain[i];
+          if(!e)break;
+          if(i>0)targets.push(e);
+          const shatter=e.slow>0||(e.brittle??0)>0?1.5:1;
+          const ramp=a?1+i*.12:1;
+          this.hit(e,power*ramp*shatter,t);
+          if(b)e.brittle=Math.max(e.brittle??0,2.5);
+          const next=this.enemies.find(o=>o.hp>0&&!chain.includes(o)&&distance(o,e)<210);
+          if(next)chain.push(next);
+        }
+        break;
+      }
+      case 18:{
+        // War Drum: damages all nearby foes and energizes adjacent allied towers.
+        for(const e of candidates){
+          if(e!==first)targets.push(e);
+          if(b)e.brittle=Math.max(e.brittle??0,2.5);
+          this.hit(e,power*(b?2:1),t,true);
+        }
+        const auraRange=a?320:220;
+        for(const ally of this.towers){
+          if(distance(ally,t)<=auraRange){
+            ally.auraHaste=Math.max(ally.auraHaste??0,a?.40:.25);
+            ally.auraBonus=Math.max(ally.auraBonus??0,a?.25:.15);
+            ally.auraTimer=2.6;
+          }
+        }
+        break;
+      }
+      case 19:{
+        // Valkyrie Bay: autonomous hunter drones hunt flyers and runners across wide range.
+        const sorted=candidates.slice().sort((u,v)=>Number([0,1,3,7,13].includes(v.kind))-Number([0,1,3,7,13].includes(u.kind))||v.dist-u.dist);
+        const picks=b?[sorted[0]]:sorted.slice(0,a?4:2);
+        targets.length=0;
+        for(const e of picks){
+          targets.push(e);
+          const bonus=[0,1,3,7,13].includes(e.kind)?1.35:1;
+          this.hit(e,power*(b?3:1)*bonus,t);
         }
         break;
       }
@@ -487,22 +638,127 @@ export class Run {
     const k=e.kind;
     e.age+=dt;e.pulse+=dt;
     if(e.brittle)e.brittle=Math.max(0,e.brittle-dt);
+    if(e.stasis)e.stasis=Math.max(0,e.stasis-dt);
+    if(e.stagger)e.stagger=Math.max(0,e.stagger-dt);
+    if(e.antiHeal)e.antiHeal=Math.max(0,e.antiHeal-dt);
+    if(e.surge)e.surge=Math.max(0,e.surge-dt);
+    if(e.aegis)e.aegis=Math.max(0,e.aegis-dt);
+    if(e.shieldDown){
+      e.shieldDown=Math.max(0,e.shieldDown-dt);
+      if(k===15&&e.shieldDown===0&&e.acid<=0)e.shield=1;
+    }
     e.slow-=dt;e.acid-=dt;e.burn-=dt;e.flash-=dt;
     if(e.burn>0)this.hit(e,e.burnDps*dt,undefined,false,true);else e.burnDps=0;
     if(e.hp<=0)return;
+    // Plague Butcher (16): regenerates flesh unless purified by Acid, Solar, or Solar Pyre!
+    if(k===16&&(e.antiHeal??0)<=0&&e.acid<=0&&!this.frontier?.inActivePyre(e)){
+      e.hp=Math.min(e.max,e.hp+22*dt);
+    }
     if(k===6&&e.pulse>=2){
       e.pulse=0;
-      this.listener?.creature(e,"skill",this.time);
-      for(const other of this.enemies)if(other!==e&&other.hp>0&&distance(other,e)<155)
-        other.hp=Math.min(other.max,other.hp+Math.min(160,other.max*.14));
-      this.effect(e,"pulse","#81ff64",.46,{size:155});
+      if(!this.frontier?.inActivePyre(e)){
+        this.listener?.creature(e,"skill",this.time);
+        for(const other of this.enemies)if(other!==e&&other.hp>0&&distance(other,e)<155)
+          other.hp=Math.min(other.max,other.hp+Math.min(160,other.max*.14));
+        this.effect(e,"pulse","#81ff64",.46,{size:155});
+      }
     }
-    if(k>=10&&e.pulse>=4){
+    // Broodmother (12): periodically spawns Cinderlings when unchilled.
+    if(k===12&&e.slow<=0&&e.pulse>=4.5){
+      e.pulse=0;
+      this.listener?.creature(e,"skill",this.time);
+      this.spawn(0,Math.max(0,e.dist-28),true,e.bypass);
+    }
+    // Dread Shrieker (13): rattles the closest turret briefly.
+    if(k===13&&e.pulse>=3.8){
+      e.pulse=0;
+      const victim=this.towers
+        .filter(t=>(t.stunImmunity??0)<=0&&distance(t,e)<=200)
+        .sort((u,v)=>distance(u,e)-distance(v,e))[0];
+      if(victim){
+        this.listener?.creature(e,"skill",this.time);
+        victim.stun=.6;victim.stunImmunity=6;
+        this.effect(victim,"pulse","#d56cff",.55,{size:88});
+      }
+    }
+    if((k===10||k===11)&&e.pulse>=4){
       e.pulse=0;
       this.listener?.creature(e,"skill",this.time);
       const summonDist=Math.max(0,e.dist-25);
       const minion=this.spawn(k===10?1:7,summonDist,true);
       this.scars.push({x:minion.x,y:minion.y,kind:"rift",left:5.5,duration:5.5,radius:96,seed:++this.id});
+    }
+    // Goremaw (17 BOSS): devours nearby minion to heal (unless seared), else vomits Ash Hounds.
+    if(k===17){
+      const cd=e.slow>0?9:4.5;
+      if(e.pulse>=cd){
+        e.pulse=0;
+        this.listener?.creature(e,"skill",this.time);
+        const prey=(e.antiHeal??0)<=0?this.enemies.find(o=>o!==e&&o.hp>0&&!isBoss(o.kind)&&distance(o,e)<170):undefined;
+        if(prey){
+          prey.hp=0;
+          e.hp=Math.min(e.max,e.hp+e.max*.06);
+          this.effect(prey,"rune","#e61830",.75,{size:105});
+          this.alert={title:"Goremaw devoured!",subtitle:"Sear the maw with Fire, Acid, or Sunlance!",color:"#ff223b",left:2.4,duration:2.4};
+        }else{
+          for(const off of [20,52])this.spawn(1,Math.max(0,e.dist-off),true,e.bypass);
+        }
+      }
+      if(!e.mutated&&e.hp<e.max*.5){
+        e.mutated=true;
+        this.shake=15;
+        this.scars.push({x:e.x,y:e.y,kind:"crater",left:10,duration:10,radius:140,seed:++this.id});
+        this.effect(e,"rune","#e61a38",1.05,{size:175});
+        for(const victim of this.towers.filter(t=>(t.stunImmunity??0)<=0).sort((u,v)=>distance(u,e)-distance(v,e)).slice(0,2)){
+          victim.stun=1.2;victim.stunImmunity=7;
+          this.effect(victim,"pulse","#ff263d",.85,{size:102});
+        }
+      }
+    }
+    // Vexis (18 BOSS): births Mawlings & heals allies; molts at 50% HP flipping weaknesses!
+    if(k===18){
+      if(e.pulse>=4.4){
+        e.pulse=0;
+        this.listener?.creature(e,"skill",this.time);
+        this.spawn(e.molted?7:0,Math.max(0,e.dist-30),true,e.bypass);
+        if(!this.frontier?.inActivePyre(e)){
+          for(const other of this.enemies)if(other!==e&&other.hp>0&&distance(other,e)<160)
+            other.hp=Math.min(other.max,other.hp+other.max*.1);
+        }
+      }
+      if(!e.molted&&e.hp<e.max*.5){
+        e.molted=true;
+        this.shake=14;
+        this.scars.push({x:e.x,y:e.y,kind:"rift",left:9,duration:9,radius:135,seed:++this.id});
+        this.effect(e,"rune","#8ef224",1.05,{size:175});
+        this.listener?.creature(e,"skill",this.time);
+        this.alert={title:"Vexis molted!",subtitle:"Switch to Ice, Arc, or Railguns!",color:"#96ff32",left:3.2,duration:3.2};
+      }
+    }
+    // Azrael (19 BOSS): dark-lightning rift spawns Dread Shrieker + EMP; Eclipse Aegis at 66% & 33% HP!
+    if(k===19){
+      if(e.pulse>=4.8){
+        e.pulse=0;
+        this.listener?.creature(e,"skill",this.time);
+        const flyer=this.spawn(13,Math.max(0,e.dist-24),true,e.bypass);
+        this.scars.push({x:flyer.x,y:flyer.y,kind:"rift",left:6,duration:6,radius:110,seed:++this.id});
+        const victim=this.towers
+          .filter(t=>(t.stunImmunity??0)<=0&&distance(t,e)<=250)
+          .sort((u,v)=>distance(u,e)-distance(v,e))[0];
+        if(victim){
+          victim.stun=1.3;victim.stunImmunity=7;
+          this.effect(victim,"pulse","#ffb830",.85,{size:104});
+        }
+      }
+      if((e.aegisStage??0)<1&&e.hp<e.max*.66){
+        e.aegisStage=1;e.aegis=2.4;
+        this.effect(e,"rune","#ffd85e",1,{size:185});
+        this.alert={title:"Eclipse Aegis!",subtitle:"Break with Beams, Arcs, or Sunlance!",color:"#ffd24c",left:3,duration:3};
+      }else if((e.aegisStage??0)<2&&e.hp<e.max*.33){
+        e.aegisStage=2;e.aegis=2.4;
+        this.effect(e,"rune","#ff6824",1.05,{size:195});
+        this.alert={title:"Eclipse Aegis!",subtitle:"Break with Beams, Arcs, or Sunlance!",color:"#ff7a2e",left:3,duration:3};
+      }
     }
     let speed=foes[k].speed*(e.elite===1?1.45:1)*(k===1?this.operation?.speed??1:1);
     if(k===9&&e.age%5>3.8&&e.age%5<=3.8+dt){
@@ -550,19 +806,24 @@ export class Run {
       }
     }
     if(k===9&&e.age%5>3.8)speed*=2.35;
-    if(e.hp<e.max*.5)speed*=k===7?2:k===11?1.48:1;
-    e.dist+=speed*dt*(e.slow>0?(k>=9?.78:.52):1);
+    if(e.hp<e.max*.5)speed*=k===7?2:k===16?1.55:k===11?1.48:k===18&&e.molted?1.35:1;
+    if((e.surge??0)>0)speed*=1.3;
+    e.dist+=speed*dt*((e.stagger??0)>0?.15:(e.stasis??0)>0?.35:e.slow>0?(isBoss(k)?.78:.52):1);
     if(e.dist>=this.route[this.route.length-1].dist){
-      if(this.shield&&k<9){
+      if(this.shield&&!isBoss(k)){
         this.shield=false;e.hp=0;
         this.effect(e,'text','#80eaff',1.3,{text:'SHIELD BLOCK'});
         return;
       }
       this.lives=Math.max(0,this.lives-foes[k].hit);
       if(!this.lives&&this.frontier){
-        const tip=k>=9?'Set a Longshot to Strong and save Overdrive for the boss.':
+        const tip=isBoss(k)?'Counter '+foes[k].name+': '+(foes[k].weak??'Set a Longshot to Strong and save Overdrive.'):
           e.bypass?'Cover the shortcut where it joins the main road.':
-          k===3?'Use Arc coil or Shredder. Nightwings fly over mines and mortar fire.':
+          isAir(k)?'Use Arc coil, Skybreaker or Valkyrie drones. Flyers fly over mines and mortars.':
+          k===14?'Brimstone Hulk resists fire! Hit it with Frostbite or Prism Disc for Thermal Shock.':
+          k===15?'Void Leech blocks beams until a kinetic round or acid breaks its Null Shield.':
+          k===16?'Purify Plague Butcher with Blight, Sunlance or Solar Pyre to stop regeneration.':
+          k===12?'Burn or corrode Broodmother before death to stop Mawlings bursting out.':
           k===5?'Ice cannot slow a Wraith. Cover the last bend with rapid fire.':
           foes[k].armour?'Aim a Longshot at the strongest demon to pierce armour.':
           k===6?'Target the healer before its next pulse.':
@@ -592,6 +853,15 @@ export class Run {
   step(dt:number,auto=false){
     if(this.complete)return;
     this.advanceEffects(dt);
+    if(this.purgeTimer>0){
+      this.purgeTimer+=dt;
+      this.shake=Math.max(this.shake,8*(1-Math.min(1,this.purgeTimer/2.5)));
+      if(this.purgeTimer>=2.5){
+        this.phase="victory";
+        this.sound("win");
+      }
+      return;
+    }
     if(this.phase==="build"){
       if(auto&&!this.frontier?.pressure&&this.wave>0&&!this.needsMod&&!this.plan?.editing&&(!this.frontier||this.frontier.ready)&&(this.countdown-=dt)<=0)this.begin();
       return;
@@ -605,7 +875,11 @@ export class Run {
     }
     for(const e of [...this.enemies])if(e.hp>0)this.advance(e,dt);
     for(const fire of this.fires){
-      for(const e of this.enemies)if(e.hp>0&&distance(e,fire)<=105)this.hit(e,fire.power*dt,fire.t,true,true);
+      const rad=fire.radius??105;
+      for(const e of this.enemies)if(e.hp>0&&distance(e,fire)<=rad){
+        if(fire.slow&&e.kind!==5)e.slow=Math.max(e.slow,.6);
+        this.hit(e,fire.power*dt,fire.t,true,true);
+      }
       fire.left-=dt;
     }
     this.fires=this.fires.filter(a=>a.left>0);
@@ -613,6 +887,10 @@ export class Run {
     this.frontier?.tickLandmarks(dt);
     if(!this.lives){this.phase="defeat";this.sound("lose");return}
     for(const t of this.towers){
+      if(t.auraTimer&&t.auraTimer>0){
+        t.auraTimer=Math.max(0,t.auraTimer-dt);
+        if(t.auraTimer===0){t.auraHaste=0;t.auraBonus=0}
+      }
       if(t.stunImmunity)t.stunImmunity=Math.max(0,t.stunImmunity-dt);
       if(t.stun&&t.stun>0){
         t.stun=Math.max(0,t.stun-dt);

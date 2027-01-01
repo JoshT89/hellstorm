@@ -1,16 +1,22 @@
-import {foes} from "./data";
+import {foes, isAir, isBoss} from "./data";
 import {getRig, piece} from "./demon-rig";
 import type {Unit} from "./sim";
 
 type C = CanvasRenderingContext2D;
 const TAU = Math.PI*2;
 const {sin, cos, max, min, abs, pow} = Math;
-const foot = [285,265,277,285,270,261,271,251,284,289,294,288];
-const stride = [81,134,78,84,61,140,98,53,87,94,110,105];
-const hues = ["#ff5f13","#ff650d","#ffa52d","#f450ff","#c9fa04","#37efff",
-  "#ff2313","#ff9900","#ff5c0c","#ff5412","#ffc635","#ff2110"];
-const eyes = [[208,114],[248,124],[198,77],[243,142],[202,73],[227,84],
-  [169,103],[182,64],[215,94],[230,106],[209,98],[223,86]];
+const foot = [285,265,277,285,270,261,271,251,284,289,294,288,282,272,286,262,286,290,290,288];
+const stride = [81,134,78,84,61,140,98,53,87,94,110,105,68,90,82,126,84,96,92,108];
+const hues = [
+  "#ff5f13","#ff650d","#ffa52d","#f450ff","#c9fa04","#37efff",
+  "#ff2313","#ff9900","#ff5c0c","#ff5412","#ffc635","#ff2110",
+  "#ff3442","#c968ff","#ff6a14","#d44cff","#88ff2a","#e61a38","#86f222","#ffba30"
+];
+const eyes = [
+  [208,114],[248,124],[198,77],[243,142],[202,73],[227,84],
+  [169,103],[182,64],[215,94],[230,106],[209,98],[223,86],
+  [202,162],[192,128],[208,108],[220,102],[198,96],[172,78],[198,120],[162,84]
+];
 
 function oval(c:C,x:number,y:number,r:number,ry:number,color:string,angle=0){
   c.beginPath();
@@ -114,12 +120,12 @@ function stomp(c:C,a:number,side:number,color:string){
 function ground(c:C,e:Unit,phase:number,t:number,lift:number){
   const k=e.kind;
   c.save();
-  oval(c,150,4,Math.max(72,122-lift*.4),32,"#260b1277");
-  oval(c,150,0,Math.max(54,93-lift*.38),21,"#1a070ec7");
-  if(k===2||k===8||k===9||k===11)stomp(c,phase,cos(phase)>0?1:-1,k===2?"#ffbc74":hues[k]);
-  if(k===6)rune(c,150,2,86,t*1.8,"#df2e3c");
-  if(k>=10)rune(c,150,0,141,t*(k===10?1.2:-1.35),hues[k]);
-  if(k===4||e.acid>0){
+  oval(c,155,7,Math.max(76,128-lift*.4),34,"#240a1170",.06);
+  oval(c,153,3,Math.max(58,98-lift*.38),22,"#18060dc4",.06);
+  if(k===2||k===8||k===9||k===11||k===14||k===17)stomp(c,phase,cos(phase)>0?1:-1,k===2?"#ffbc74":hues[k]);
+  if(k===6||k===16)rune(c,150,2,86,t*1.8,k===16?"#88ff2a":"#df2e3c");
+  if(isBoss(k)&&k!==9)rune(c,150,0,141,t*(k===10||k===19?1.2:-1.35),k===18&&e.molted?"#46f2ff":hues[k]);
+  if(k===4||k===12||e.acid>0){
     oval(c,150,8,106,22,"#a5e9156d");
     circle(c,150,8,111,22,"#d2ff47",4);
     for(let i=0;i<5;i++){
@@ -167,11 +173,12 @@ function status(c:C,e:Unit,t:number,gore:boolean){
 }
 
 function health(c:C,e:Unit,y:number,size:number){
-  if(e.hp>=e.max&&e.kind<9)return;
-  const w=e.kind>=9?size*.92:Math.min(92,size*.78),h=e.kind>=9?12:8;
+  if(e.hp>=e.max&&!isBoss(e.kind))return;
+  const boss=isBoss(e.kind);
+  const w=boss?size*.92:Math.min(92,size*.78),h=boss?12:8;
   const frac=max(0,min(1,e.hp/e.max));
   const ink=e.slow>0?"#81f6ff":e.acid>0?"#cfff33":e.burn>0?"#ff962c":
-    e.kind>=9||frac<.23?"#ff4b38":frac<.5?"#ffcc43":"#91f647";
+    boss||frac<.23?"#ff4b38":frac<.5?"#ffcc43":"#91f647";
   c.save();
   c.translate(e.x-w/2,e.y+y);
   c.fillStyle="#170b12";
@@ -180,8 +187,36 @@ function health(c:C,e:Unit,y:number,size:number){
   c.fillStyle="#502027"; c.fillRect(0,0,w,h);
   c.fillStyle=ink;c.fillRect(0,0,Math.ceil(w*frac),h);
   c.fillStyle="#fff2afaa";c.fillRect(0,0,Math.ceil(w*frac),2);
-  if(e.kind>=9){
+  if(boss){
     for(let i=1;i<5;i++)line(c,w*i/5,0,0,h,"#210d14",2);
+  }
+  // Crisp status pips beside wounded demon HP bars for instant readability.
+  let px=w+9;
+  if((e.shield??0)>0){
+    oval(c,px,h/2,5.5,5.5,"#240836");
+    oval(c,px,h/2,3.6,3.6,"#e46cff");
+    px+=11;
+  }
+  if((e.aegis??0)>0){
+    oval(c,px,h/2,5.5,5.5,"#1a1004");
+    oval(c,px,h/2,3.6,3.6,"#ffe268");
+    px+=11;
+  }
+  if(e.acid>0){
+    oval(c,px,h/2,5,5,"#1a2408");
+    oval(c,px,h/2,3.4,3.4,"#d2ff36");
+    px+=10;
+  }
+  if(e.slow>0){
+    c.fillStyle="#0d2638";
+    c.beginPath();c.moveTo(px,h/2-5.5);c.lineTo(px+5.5,h/2);c.lineTo(px,h/2+5.5);c.lineTo(px-5.5,h/2);c.closePath();c.fill();
+    c.fillStyle="#7ef6ff";
+    c.beginPath();c.moveTo(px,h/2-3.5);c.lineTo(px+3.5,h/2);c.lineTo(px,h/2+3.5);c.lineTo(px-3.5,h/2);c.closePath();c.fill();
+    px+=10;
+  }
+  if(e.burn>0){
+    oval(c,px,h/2,5,5,"#2e1008");
+    oval(c,px,h/2,3.4,3.4,"#ff9824");
   }
   c.restore();
 }
@@ -199,11 +234,13 @@ function render(c:C,e:Unit,img:HTMLImageElement,time:number,gore:boolean,portrai
   const lift=[
     29*abs(s),38*max(0,-a)+14*abs(s),14*s*s,94+21*wave-10*flap,9*abs(s),
     58+28*sin(5*t),17+8*wave,13*abs(s),10*s*s,12*s*s,21*abs(s),12*s*s,
-  ][k];
+    12*abs(s),96+24*wave-12*flap,12*s*s,64+24*sin(5*t),14*abs(s),12*s*s,14*abs(s),56+20*sin(4*t)
+  ][k]??12*abs(s);
   const roll=[
     .095*a, .14*s, .063*a, .10*wave, -.085*a, -.09*wave,
     .044*wave, .084*a, .049*a, .059*s+(charging?.15:0), .056*s, .051*a,
-  ][k];
+    .06*a, .11*wave, .055*a, .08*wave, .07*s, .06*s, .05*a, .06*wave
+  ][k]??.05*a;
   const hit=max(0,e.flash/.09);
   const flash=(e.burn>0?.16:.48)*hit;
   const part=(name:string,angle=0,x=0,y=0,sx=1,sy=1)=>
@@ -218,7 +255,7 @@ function render(c:C,e:Unit,img:HTMLImageElement,time:number,gore:boolean,portrai
   c.rotate(roll-hit*.062);
   c.translate(-150,-150);
 
-  if(k>=9||k===3||k===5)glow(c,150,127,k>=9?190:144,color);
+  if(isBoss(k)||isAir(k)||k===5||k===15)glow(c,150,127,isBoss(k)?190:144,color);
   if(e.slow>0)glow(c,150,196,180,"#30ddff");
   if(e.burn>0){
     glow(c,150,172,195,"#ff450b");
@@ -373,10 +410,60 @@ function render(c:C,e:Unit,img:HTMLImageElement,time:number,gore:boolean,portrai
       motes(c,t*(frenzy?2.5:1.7),color,frenzy?15:8);
       if(cast>.05||frenzy)glow(c,221,73,65+25*cast,color);
       break;
+    case 12: // Broodmother: pulsing crimson egg sacs & scuttling bob.
+      glow(c,128,125,84+16*wave,"#ff2a3c");
+      part("body",0,0,4*abs(s),1+.04*wave,1-.04*wave);
+      motes(c,t*1.1,"#ff4c58",4,.7);
+      break;
+    case 13: // Dread Shrieker: swooping skeletal bat-horror with ectoplasmic mist.
+      motes(c,t*1.4,"#cf6aff",6,.95);
+      part("body",-.06*flap,0,6*wave,1+.05*flap,1-.06*flap);
+      break;
+    case 14: // Brimstone Hulk: incandescent volcanic glow & surging embers.
+      if((e.surge??0)>0)glow(c,150,145,165+24*wave,"#ff7812");
+      motes(c,t*2.2,"#ff9a22",9,.9);
+      part("body",0,0,-8*abs(s),1+.03*s,1-.03*s);
+      break;
+    case 15: // Void Leech: hovering parasite wrapped in crackling violet Null Shield!
+      part("body",.06*wave,0,6*sin(t*6));
+      if((e.shield??0)>0){
+        glow(c,150,150,155,"#c84cff");
+        circle(c,150,150,136+6*wave,132-6*wave,"#e888ff",5);
+        circle(c,150,150,118,118,"#a64cff88",3);
+      }
+      motes(c,t*1.5,"#e082ff",6,.8);
+      break;
+    case 16: // Plague Butcher: toxic green mist & heavy bloodied stride.
+      motes(c,t*1.2,"#9cff2e",6,.78);
+      part("body",0,0,-5*abs(s),1+.02*a,1-.02*a);
+      if((e.antiHeal??0)>0)circle(c,150,150,112,112,"#fff066",5);
+      break;
+    case 17: // Goremaw the Flayer (BOSS): roaring crimson maw aura & heavy stride.
+      glow(c,150,158,150+24*wave,"#e61a38");
+      part("body",0,0,-6*abs(s),1+.03*wave,1-.03*wave);
+      motes(c,t*(frenzy?2.4:1.6),"#ff3044",frenzy?14:8);
+      break;
+    case 18: // Vexis the Fleshweaver (BOSS): shifting toxic-green -> icy-cyan adaptive aura!
+      glow(c,150,145,155+22*wave,e.molted?"#46f2ff":"#8ef224");
+      part("body",0,0,-5*abs(s),1+.025*sin(t*5),1-.025*sin(t*5));
+      motes(c,t*1.7,e.molted?"#7efaff":"#a6ff36",10);
+      break;
+    case 19: // Azrael the Sun-Eater (BOSS): blazing eclipse halo & spinning Dark Solar Aegis!
+      glow(c,150,120,175+25*wave,"#ffb830");
+      part("body",-.03*flap,0,8*wave,1+.03*flap,1-.03*flap);
+      if((e.aegis??0)>0){
+        c.save();c.translate(150,150);c.rotate(t*2.8);
+        circle(c,0,0,152,152,"#180804",12);
+        circle(c,0,0,152,152,"#ffe468",6);
+        circle(c,0,0,132,132,"#ff6824",4);
+        c.restore();
+      }
+      motes(c,t*2.2,"#ffcf54",14);
+      break;
   }
 
   const [ex,ey]=eyes[k];
-  spark(c,ex,ey,(k>=9?6:8)+1.3*sin(10*t),color);
+  spark(c,ex,ey,(isBoss(k)?6:8)+1.3*sin(10*t),color);
   status(c,e,t,gore);
   c.restore();
 

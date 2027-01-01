@@ -1,13 +1,13 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {Run,stats} from "../game/sim";
-import {guns,foes,missions} from "../game/data";
+import {bossIds,guns,foes,isBoss,missions} from "../game/data";
 import {play} from "../tools/balance";
 
 test("all campaign maps are beatable on all three settings without external currency",()=>{
   for(let m=0;m<missions.length;m++)for(let d=0;d<3;d++){
-    // The Maw needs anti-air coverage in place of the second mortar.
-    const {r,log}=play(m,d,[2,1,3,6,m===2?5:2,7,5,11],true,1);
+    // The Maw needs anti-air coverage; Olympus Sanctum brings Sunlance to counter Goremaw, Butchers & Azrael.
+    const {r,log}=play(m,d,[2,1,3,6,m===3?14:m===2?5:2,7,5,11],true,1);
     assert.equal(r.phase,"victory","map "+m+" difficulty "+d+" lives / towers / money "+log.join(" "));
     assert.equal(r.cleared,r.map.waves.length);
     assert.ok(r.money>=0&&r.stars>0);
@@ -80,7 +80,7 @@ test("endless mode keeps generating valid packs and cycles through bosses",()=>{
     r.wave=wave-1;
     const groups=r.groups;
     assert.ok(groups.every(([type,count])=>!!foes[type]&&count>=1));
-    assert.equal(groups.some(([type])=>type>=9),wave%5===0);
-    if(wave%5===0)assert.equal(groups[1][0],9+(wave/5-1)%3);
+    assert.equal(groups.some(([type])=>isBoss(type)),wave%5===0);
+    if(wave%5===0)assert.equal(groups[1][0],bossIds[(wave/5-1)%bossIds.length]);
   }
 });

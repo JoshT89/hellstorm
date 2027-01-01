@@ -110,7 +110,7 @@ const pitch = size + gap;
 export function getRig(img:HTMLImageElement,kind:number): Rig {
   const found=cache.get(img);
   if(found)return found;
-  const cuts=patterns[kind], sockets=joints[kind];
+  const cuts=patterns[kind]??[], sockets=joints[kind]??[];
   const parts:Record<string,Tile>={};
   let col=0,row=0,height=0;
   function reserve(name:string,px:number,py:number,[x,y,right,bottom]:Bounds){

@@ -1,4 +1,4 @@
-import { foes, W } from "./data";
+import { foes, isAir, isBoss, W } from "./data";
 import { blit, tile, type Fluid, type Mark, type Part } from "./gore-art";
 import { clamp, TAU, type Brush as C } from "./ink";
 
@@ -29,11 +29,19 @@ const remains:readonly Part[][] = [
   ["piston","plate","ribcage","piston","heart","horn","forearm","leg","jaw","plate","leg","horn","eye","flesh"],
   ["crown","skull","ribcage","bone","jaw","horn","bone","bone","bone","bone","horn","plate","bone"],
   ["horn","heart","ribcage","forearm","leg","horn","flesh","eye","jaw","plate","leg","forearm","eye","claw"],
+  ["sac","eye","claw","ribcage","sac","heart","flesh","leg"],
+  ["wing","skull","claw","wing","bone","ribcage","eye","flesh"],
+  ["rock","rock","heart","jaw","ribcage","rock","flesh"],
+  ["eye","skull","claw","bone","ribcage","flesh"],
+  ["plate","heart","ribcage","forearm","jaw","sac","flesh","leg"],
+  ["jaw","heart","ribcage","forearm","horn","flesh","eye","claw","leg","plate","jaw","bone","skull","flesh"],
+  ["skull","crown","ribcage","sac","bone","claw","horn","eye","plate","leg","bone","skull","sac","flesh"],
+  ["horn","crown","wing","wing","skull","ribcage","heart","plate","claw","jaw","bone","horn","eye","flesh"],
 ];
 
 const gravity=1980;
-const fluidOf=(kind:number):Fluid=>kind===4 ? "bile" : kind===5 ? "soul" : kind===8 ? "magma" : "blood";
-const elevation=(kind:number)=>kind===3?28:kind===5?12:0;
+const fluidOf=(kind:number):Fluid=>[4,12,16,18].includes(kind) ? "bile" : [5,13,15].includes(kind) ? "soul" : [8,14,19].includes(kind) ? "magma" : "blood";
+const elevation=(kind:number)=>isAir(kind)?28:(kind===5||kind===15)?14:0;
 
 // The simulation clock drives everything, including the first bounce. A single
 // 3x-speed frame can cross a landing cleanly without integrating extra steps.
@@ -96,7 +104,7 @@ export class Gore {
 
   kill(x:number,y:number,kind:number,weapon:number,dir:number,time=this.clock){
     const size=foes[kind].size;
-    const boss=kind>=9, f=fluidOf(kind);
+    const boss=isBoss(kind), f=fluidOf(kind);
     const blast=weapon===2||weapon===8||weapon===9||weapon<0;
     const jet=weapon===5||weapon===11;
     const cut=weapon===10;

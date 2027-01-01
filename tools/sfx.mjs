@@ -279,7 +279,58 @@ const guns = [
   [.61,()=>{
     punch(0,1.2,1.28);pitch(.004,.24,.91,190,32);noise(.006,.24,.75,3200,250);
     clank(.27,.73,368,.18);clank(.39,.42,645);motor(.23,.28,.31,91,173);
-  },.32,()=>{punch(0,.81,1);stone(.01,.52,.26);}]
+  },.32,()=>{punch(0,.81,1);stone(.01,.52,.26);}],
+  // Sunlance: rising harmonic solar charge beam, searing celestial flare impact.
+  [.58,()=>{
+    beam(0,.28,.62,520);
+    for(const [i,f] of [523,659,1046].entries()) pitch(i*.03,.42,.21,f*.85,f*1.32,2.4,2,.015);
+    noise(.04,.32,.48,6200,1900,2.2,1.4,.01);
+  },.72,()=>{
+    punch(0,1.15,1.3);fire(.01,.52,.92,.008);
+    for(const [i,f] of [440,880,1320].entries()) pitch(i*.02,.5,.26,f*1.2,f*.72,3.4);
+    noise(0,.42,.86,4800,620,3.2);
+  }],
+  // Harpoon: heavy pneumatic winch blast, chain clank & impale impact.
+  [.44,()=>{
+    punch(0,1.28,1.08);
+    clank(.02,.85,540,.14);clank(.09,.62,890,.12);
+    motor(.11,.29,.42,260,115);
+    noise(0,.18,1.15,3100,480,2.5);
+  },.36,()=>{
+    punch(0,1.15,.92);clank(.01,.92,720,.16);splatter(.02,.72,.88);
+  }],
+  // Magma Vat: deep pressurized crucible thump, bubbling molten splash.
+  [.48,()=>{
+    punch(0,1.22,1.42);liquid(.02,.28,.95,.55);
+    pitch(.01,.3,.38,168,54,2.8,6);noise(.03,.24,.62,740,210);
+  },.82,()=>{
+    explode(0,.78,.95);liquid(.02,.65,1.1,.85);fire(.05,.55,.78);
+  }],
+  // Prism Disc: crisp magnetic rail whine, crystalline glass ricochet.
+  [.34,()=>{
+    pitch(.004,.22,.46,880,2480,2.1,2,.008);
+    beam(.006,.18,.48,1420);clank(.01,.5,1840,.08);
+    noise(0,.11,.85,7800,2600);
+  },.42,()=>{
+    glass(0,.78);
+    for(const [i,f] of [1760,2349,3136].entries()) pitch(i*.03,.26,.18,f,f*1.04,4.5);
+  }],
+  // War Drum: booming deep command gong + resonant harmonic shockwave (instant).
+  [.68,()=>{
+    punch(0,1.45,1.65);
+    for(const [i,f] of [98,146.8,196,293.6].entries()) pitch(0,.62,.42/(1+i*.3),f*1.08,f*.96,3.2);
+    clank(.01,.55,392,.45);noise(0,.28,.65,1200,180,2.6,.9);
+  }],
+  // Valkyrie Bay: twin micro-turbine launch whoosh + sharp plasma burst.
+  [.36,()=>{
+    for(const t of [0,.065]){
+      noise(t,.22,.78,1900,5200,1.8,1.5,.01);
+      pitch(t,.18,.34,420,1640,2.2,2);
+    }
+    clank(.01,.32,960,.08);
+  },.28,()=>{
+    punch(0,.88,.72);arc(0,.48,.16,1380);crack(.01,.55,.62);
+  }]
 ];
 
 
@@ -421,6 +472,52 @@ const spawn = [
   [2.16, () => {
     punch(0,1.44,1.62); hydra(.1,1.17,1.71); stone(.386,.92,1.29);
     clank(.17,.72,118,.52);
+  }],
+  // Broodmother (12): wet chittering multi-throat hiss.
+  [.82, () => {
+    for(let i=0;i<9;i++) clank(i*.036,.44,pick(540,1290),.03);
+    liquid(.05,.46,.95,.82);
+    voice(.08,.64,.82,[190,340,210,145],1.25,"hiss","snarl",.88);
+  }],
+  // Dread Shrieker (13): wing beats + piercing dual-tone bat shriek.
+  [.76, () => {
+    wings(0,1.35);
+    voice(.06,.32,.78,[620,1240,890],1.55,"hiss","yell",.62);
+    voice(.22,.42,.82,[780,1080,410],1.62,"yell","hiss",.58);
+  }],
+  // Brimstone Hulk (14): volcanic boulder grind + deep magma groan.
+  [1.24, () => {
+    stone(0,.95,.92); fire(.2,.82,.42,.09);
+    voice(.08,.94,1.2,[38,56,42,33],.52,"growl","groan",.99);
+  }],
+  // Void Leech (15): reverse-suction hiss + electric arc crackle.
+  [.88, () => {
+    noise(0,.62,.85,4800,900,.8,1.8,.25);
+    arc(.1,.65,.34,780);
+    voice(.12,.58,.58,[240,560,310],1.4,"hiss","howl",.52);
+  }],
+  // Plague Butcher (16): heavy cleaver scrape + wet guttural snarl.
+  [.95, () => {
+    clank(0,.92,390,.34); noise(.02,.32,.68,2600,720);
+    voice(.08,.68,.95,[58,96,68,46],.74,"groan","snarl",.96);
+    liquid(.28,.45,.72,.68);
+  }],
+  // Goremaw the Flayer (17 BOSS): colossal abyssal belch-roar.
+  [2.1, () => {
+    punch(0,1.55,1.7); liquid(.08,.75,1.15,.52);
+    hydra(.12,1.28,1.65); clank(.25,.75,148,.48);
+  }],
+  // Vexis the Fleshweaver (18 BOSS): bone-chitin chorus + coven shriek.
+  [1.95, () => {
+    bones(0,1.25); bones(.28,1.05);
+    voice(.06,1.35,.95,[160,295,180,82],.85,"hiss","yell",.82);
+    voice(.22,1.22,.82,[320,510,240],1.18,"snarl","groan",.78);
+  }],
+  // Azrael the Sun-Eater (19 BOSS): thunderous fallen-seraph hydra + iron bell.
+  [2.28, () => {
+    clank(.01,1.15,220,.95);
+    punch(0,1.55,1.72); hydra(.14,1.32,1.82);
+    for(const [i,f] of [73.4,110,146.8].entries()) voice(.08+i*.05,1.4,.58,[f*.85,f,f*.95],.72,"groan","yell",.65);
   }]
 ];
 
@@ -480,6 +577,47 @@ const death = [
     hydra(0,1.22,1.14); splatter(.241,1.1,1.69);
     splatter(.381,.97,1.52); explode(.624,1.37,1.6);
     stone(.693,.77,1.19);
+  }],
+  // Broodmother (12) death
+  [.92, () => {
+    splatter(0,1.35,1.25); liquid(.08,.62,1.28,1.15);
+    voice(.04,.5,.76,[280,170,95],1.2,"yell","groan",.72);
+  }],
+  // Dread Shrieker (13) death
+  [.72, () => {
+    voice(0,.48,.78,[960,520,160],1.55,"yell","groan",.62);
+    wings(.04,.82); splatter(.14,.95,.9);
+  }],
+  // Brimstone Hulk (14) death
+  [1.22, () => {
+    stone(0,1.42,.82); explode(.12,1.22,1.15);
+    voice(.06,.5,.68,[82,42,26],.52,"yell","groan",.98);
+  }],
+  // Void Leech (15) death
+  [.88, () => {
+    glass(0,.78); arc(.04,.62,.28,620);
+    voice(.05,.52,.72,[460,210,105],1.35,"howl","hiss",.48);
+  }],
+  // Plague Butcher (16) death
+  [1.04, () => {
+    splatter(0,1.35,1.35); clank(.12,1.08,290,.42);
+    voice(.04,.6,.85,[92,54,32],.7,"yell","growl",.98);
+  }],
+  // Goremaw (17 BOSS) death
+  [2.2, () => {
+    hydra(0,1.32,1.25); splatter(.18,1.35,1.8);
+    splatter(.38,1.25,1.7); explode(.64,1.42,1.65);
+  }],
+  // Vexis (18 BOSS) death
+  [2.05, () => {
+    bones(0,1.45); bones(.28,1.3);
+    liquid(.18,.78,1.25,1.1); explode(.56,1.25,1.35);
+    voice(.06,.95,.88,[380,190,74],1.05,"snarl","groan",.85);
+  }],
+  // Azrael (19 BOSS) death
+  [2.4, () => {
+    clank(0,1.25,196,1.1); hydra(.1,1.38,1.4);
+    explode(.55,1.52,1.8); stone(.62,1.05,1.3);
   }]
 ];
 
@@ -512,7 +650,23 @@ const skill = [
     bones(.274,.91);
   }],
   // Mawling summoning.
-  [1.219,()=>{hydra(.006,.89,.823);fire(.16,.92,.79);punch(.164,1.15,1.33);}]
+  [1.219,()=>{hydra(.006,.89,.823);fire(.16,.92,.79);punch(.164,1.15,1.33);}],
+  // Broodmother (12): egg-laying squelch.
+  [.58,()=>{liquid(0,.44,1.18,.72);clank(.05,.45,620,.08);}],
+  // Dread Shrieker (13): ear-splitting shriek.
+  [.64,()=>{wings(0,.95);voice(.04,.52,1,[920,1340,740],1.65,"yell","hiss",.7);}],
+  // Brimstone Hulk (14): thermal rage roar.
+  [.72,()=>{fire(0,.58,1.12);stone(.02,.72,.45);voice(.06,.54,.85,[48,74,40],.55,"growl","yell",.95);}],
+  // Void Leech (15): null-shield pulse.
+  [.56,()=>{arc(0,.78,.32,940);pitch(.02,.44,.38,240,780,2.2);}],
+  // Plague Butcher (16): blood frenzy bellow.
+  [.68,()=>{clank(0,.88,340,.28);voice(.05,.52,.98,[72,135,58],.76,"snarl","yell",.98);}],
+  // Goremaw (17 BOSS): devour gulp & slam.
+  [1.35,()=>{liquid(0,.68,1.32,.48);punch(.28,1.4,1.55);hydra(.16,.95,.9);}],
+  // Vexis (18 BOSS): shell molt shriek.
+  [1.42,()=>{bones(0,1.38);crack(.14,1.1,1.35);voice(.18,.95,1.02,[240,420,130],.96,"hiss","yell",.82);}],
+  // Azrael (19 BOSS): dark-lightning eclipse smite.
+  [1.52,()=>{clank(0,1.2,262,.85);arc(.08,.95,.55,540);hydra(.16,1.1,1.1);}]
 ];
 
 
@@ -548,7 +702,7 @@ function finish(reverb) {
 const clips=[], index={};
 let cursor=0;
 function pack(group, recipes, versions) {
-  if(recipes.length!==(group==='fire'||group==='impact'?14:12))throw Error('Unexpected '+group+' count');
+  if(recipes.length!==20)throw Error('Unexpected '+group+' count');
   index[group]=recipes.map(([length,render],kind)=>{
     if(!render)return [];
     const offsets=[];

@@ -1,7 +1,7 @@
 import {useEffect,useReducer,useRef,useState, type MouseEvent} from "react";
 import {Pause, Shield, Skull, X, Crosshair, Zap, FastForward, Target, CircleHelp, Settings as Cog, RotateCcw, Home, ChevronRight, ChevronsUp, Map, Swords, Play, Cpu, AlertTriangle, Link2} from "lucide-react";
-import { guns, foes, levels, mods, powers, targets, W,H, type Options } from "../game/data";
-import {Route,Move,ZoomIn,ZoomOut} from "lucide-react";
+import { guns, foes, isBoss, levels, mods, powers, targets, W,H, type Options } from "../game/data";
+import {Route,Move,Sun,ZoomIn,ZoomOut} from "lucide-react";
 import {LevelMeter,FrontierOrders,SupplyChoice,FieldReport} from "./drops";
 import {Camera} from "../game/camera";
 import {MUTATIONS,evolutions} from "../game/expedition";
@@ -17,7 +17,7 @@ import {audio} from "../game/audio";
 import {IconBtn,MusicModeBtn,Settings,Cost,Primary,Sprite,Stars} from "./common";
 
 type Props={
-  mission:number; endless:boolean; custom:boolean; frontier:boolean; difficulty:number; options:Options;
+  mission:number; endless:boolean; custom:boolean; frontier:boolean; purge?:boolean; difficulty:number; options:Options;
   research?:ResearchLevels; toggle:(key:keyof Options)=>void;
   deploy:(i:number)=>void; record:(run:Checkpoint,prev?:Checkpoint)=>Gains; loadout?:Loadout; edit:()=>void;
   home:()=>void; missions:()=>void; openResearch:()=>void;
@@ -67,8 +67,8 @@ function Upgrade({r,t,close,refresh,move}:{r:Run;t:Tower;close:()=>void;refresh:
   </div>;
 }
 
-export function Battle({mission,endless,custom,frontier,difficulty,options,research,toggle,deploy,record,home,missions,openResearch,loadout,edit}:Props){
-  const [r]=useState(()=>new Run(mission,endless,difficulty,custom,frontier,Math.random()*4294967296,research,loadout));
+export function Battle({mission,endless,custom,frontier,purge=false,difficulty,options,research,toggle,deploy,record,home,missions,openResearch,loadout,edit}:Props){
+  const [r]=useState(()=>new Run(mission,endless,difficulty,custom,frontier,Math.random()*4294967296,research,loadout,purge));
   const [rewards,report]=useState<string[]>([]);
   const [camera]=useState(()=>new Camera());
   const [scout,scouting]=useState(false);
@@ -246,7 +246,7 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
         if(now-last>=100){refresh();last=now}
         if((r.complete&&!finishAt)||(!r.complete&&r.cleared>(previous?.cleared??0))){
           const check:Checkpoint={mission,difficulty,operation:r.loadout?.operation,tour:r.loadout?.tour,endless,
-            mode:f?'frontier':r.plan?'custom':'classic',won:r.phase==='victory',stars:r.stars,
+            mode:r.purge?'purge':f?'frontier':r.plan?'custom':'classic',won:r.phase==='victory',stars:r.stars,
             kills:r.kills,cleared:r.cleared,reclaimed:f?.reclaimedCount??0,guns:r.towers.map(t=>t.kind),contractWon:f?.contractWon};
           const signal=check.contractWon&&!previous?.contractWon;
           const gains=control.record(check,previous);
@@ -277,14 +277,21 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
   const status=focus.target?"Choose a strike location":g&&r.money<g.cost?"Need "+(g.cost-r.money)+" more credits":
     focus.pad!==-1?(post?post.type==='rear'?'Select a rear weapon':'Select a front weapon':"Select a defence to build"):focus.gun!==-1?order:!r.towers.length?"Select a + pad to build":
     build?"Select a tower to upgrade":"Defend the bunker";
-  const boss=r.enemies.find(e=>e.kind>=9);
+  const boss=r.enemies.find(e=>isBoss(e.kind));
   const remaining=r.queue.length+r.enemies.length;
   return <>
     <div className={'battle'+(f?' frontier':'')} inert={!!panel||r.complete||drafting} onContextMenu={e=>{e.preventDefault();clear()}}>
       <header className="hud">
         <div className="location"><label>{r.operation?"Challenge":endless?"Endless":"Mission 0"+(mission+1)}</label><h3>{r.map.name}</h3></div>
         {f&&<LevelMeter r={r}/>}
-        <div className={'health'+(r.lives<r.maxLives*.5?' danger':'')}><Shield fill="currentColor"/><div><small>Bunker</small><strong>{r.lives}<em>/{r.maxLives}</em></strong></div></div>
+        <div className={'health'+(r.lives<r.maxLives*.5?' danger':r.lives<r.maxLives*.7?' warn':'')}>
+          <Shield fill="currentColor"/>
+          <div>
+            <small>Bunker</small>
+            <strong>{r.lives}<em>/{r.maxLives}</em></strong>
+            <div className="hull-bar" aria-hidden><i style={{width:(100*r.lives/Math.max(1,r.maxLives))+'%'}}/></div>
+          </div>
+        </div>
         <div className="bank"><small>Credits</small><Cost n={r.money}/></div>
         <div className="kill-count"><Skull/><div><small>Slain</small><strong>{r.kills}</strong></div></div>
         <MusicModeBtn classical={options.classical} toggle={()=>{if(!options.music)toggle('music');toggle('classical')}}/>
@@ -305,8 +312,8 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
           {p?.editing?<RoadGrid plan={p} refresh={refresh}/>:r.pads.map(({x,y},i)=>{
             const unit=r.tower(i);
             if(f?(focus.gun>=0?!f.canPlace(focus.gun,i):!unit):p&&!unit&&(!p.free.has(i)||focus.gun>=0&&!p.allows(i,focus.gun)))return null;
-            const site=isTrap(focus.gun)?'Trap site '+square(i):p?(p.free.get(i)?.type==='rear'?'Rear mount ':'Front mount ')+square(i):'Build on pad '+(i+1);
-            return <button className={'pad'+(unit?' filled':'')} aria-label={unit?guns[unit.kind].name+' level '+unit.level+', '+(p?square(i):'pad '+(i+1)):site} key={i}
+            const site=isTrap(focus.gun)?'Trap site '+square(i,p?.grid):p?(p.free.get(i)?.type==='rear'?'Rear mount ':'Front mount ')+square(i,p.grid):'Build on pad '+(i+1);
+            return <button className={'pad'+(unit?' filled':'')} aria-label={unit?guns[unit.kind].name+' level '+unit.level+', '+(p?square(i,p.grid):'pad '+(i+1)):site} key={i}
               style={{left:x/W*100+'%',top:y/H*100+'%'}}
               onPointerEnter={()=>focus.hover=i} onPointerLeave={()=>focus.hover=-1}
               onFocus={e=>{if(e.target.matches(':focus-visible'))focus.hover=i}} onBlur={()=>focus.hover=-1}
@@ -314,6 +321,8 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
           })}
           {!f&&!focus.target&&focus.gun>=0&&<div className="order-hint"><b>{status}</b></div>}
         </div>
+        {f&&<div className="visor-frame" aria-hidden><i/><i/><i/><i/></div>}
+        {r.purge&&!r.complete&&<div className="purge-hud-pill"><Sun size={14}/>{r.purging?'PURGING HELLGATE...':'Divine Light · '+f!.plan.lightDistance+' tiles'}</div>}
         {boss&&<div className="boss"><div style={{width:100*boss.hp/boss.max+'%'}}/><b>{foes[boss.kind].name} · {foes[boss.kind].trait}</b></div>}
         {r.alert&&<div className="boss-alert" style={{'--alert':r.alert.color} as React.CSSProperties}><AlertTriangle/><div><b>{r.alert.title}</b><small>{r.alert.subtitle}</small></div></div>}
         {r.streak>=5&&<div className={'streak-pill'+(options.classical?' classical':'')} key={Math.floor(r.streak/5)}>
@@ -371,7 +380,7 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
             {i===0?<Crosshair/>:i===1?<Swords/>:<Shield/>}
             <span>{name}<small>{desc}</small></span>
           </button>)}
-        </>:r.complete?<><h2>{won?r.operation?'Challenge clear':mission===2?'Earth secured':'Mission clear':endless?'Last stand':'Bunker lost'}</h2>
+        </>:r.complete?<><h2>{won?r.purge?'BREACH PURGED':r.operation?'Challenge clear':mission===3?'Olympus reclaimed':'Mission clear':endless?'Last stand':'Bunker lost'}</h2>
           {won&&<Stars count={r.stars}/>}
           <p>{won?r.map.ending:r.defeatHint||(endless?'The line held for '+r.cleared+' waves. Your best run is saved on this device.':'The gate has fallen. Try a Frostbite tower beside a Hellfire, and use Overdrive when the horde closes in.')}</p>
           <div className="numbers"><div><small>Waves</small><strong>{r.cleared}</strong></div><div><small>Slain</small><strong>{r.kills}</strong></div><div><small>Best streak</small><strong>{r.bestStreak}</strong></div><div><small>Bunker</small><strong>{r.lives}/{r.maxLives}</strong></div></div>
@@ -379,7 +388,7 @@ export function Battle({mission,endless,custom,frontier,difficulty,options,resea
           {f&&<FieldReport r={r} intel={earnedIntel}/>}
           {f?.goal&&<p>Next · {f.goal}</p>}
           {!!rewards.length&&<p className="op-news">{rewards.join(' · ')}</p>}
-          <Primary label={won?r.operation?'Challenges':mission<2?'Next briefing':'Campaign':'Retry'} go={won?missions:()=>deploy(mission)}/>
+          <Primary label={won?r.operation?'Challenges':mission<3?'Next briefing':'Campaign':'Retry'} go={won?missions:()=>deploy(mission)}/>
             {won&&f&&<button className="option" onClick={()=>deploy(mission)}><RotateCcw/>Run again · New seed</button>}
           <button className="option" onClick={edit}><Swords/>Armoury</button>
           <button className="option" onClick={openResearch}><Cpu/>Mars Command R&amp;D</button>

@@ -1,31 +1,21 @@
 import type {Point} from "./data";
+import {STANDARD_GRID} from "./grid";
 
-const columns=10, rows=5, spacing=136;
-export const sites:Point[]=Array.from({length:columns*rows},(_,i)=>({
-  x:180+spacing*(i%columns),y:198+spacing*Math.floor(i/columns)
-}));
-
-const neighbours=sites.map((_,i)=>{
-  const list:number[]=[];
-  if(i%columns!==columns-1)list.push(i+1);
-  if(i>=columns)list.push(i-columns);
-  if(i+columns<sites.length)list.push(i+columns);
-  if(i%columns!==0)list.push(i-1);
-  return list;
-});
+export const sites:Point[]=STANDARD_GRID.sites;
 
 export function adjacent(index:number):number[]{
-  return neighbours[index]?.slice()??[];
+  return STANDARD_GRID.adjacent(index);
 }
 
 const boards=[
   {start:[20,21],goal:29,blocked:[14,37],budget:14},
   {start:[0,1],goal:49,blocked:[16,24,37],budget:16},
-  {start:[10,11],goal:19,blocked:[14,18,26,33],budget:18}
+  {start:[10,11],goal:19,blocked:[14,18,26,33],budget:18},
+  {start:[30,31],goal:9,blocked:[13,24,36,42],budget:18}
 ];
 
 export function layout(mission:number){
-  const {start,goal,blocked}=boards[mission];
+  const {start,goal,blocked}=boards[mission]??boards[0];
   return {
     start:start.slice(),goal,blocked:blocked.slice(),
     entry:{x:-40,y:sites[start[0]].y},exit:{x:1540,y:sites[goal].y}
@@ -33,26 +23,26 @@ export function layout(mission:number){
 }
 
 export function limit(mission:number,wave:number){
-  return Math.min(24,boards[mission].budget+wave*2);
+  return Math.min(24,(boards[mission]??boards[0]).budget+wave*2);
 }
 
 // Check the whole prefix, including occupied cells. This also guards against
 // an old draft crossing a tower built since the player last edited the route.
 function prefix(mission:number,road:number[],budget:number,occupied:number[]){
-  const {start,goal,blocked}=boards[mission];
+  const {start,goal,blocked}=boards[mission]??boards[0];
   if(road.length>budget||road[0]!==start[0]||road[1]!==start[1])return null;
   const used=new Set([...blocked,...occupied]);
   for(let i=0;i<road.length;i++){
     const cell=road[i];
     if(used.has(cell)||(cell===goal&&i!==road.length-1))return null;
-    if(i>0&&!neighbours[road[i-1]].includes(cell))return null;
+    if(i>0&&!STANDARD_GRID.adjacent(road[i-1]).includes(cell))return null;
     used.add(cell);
   }
   return used;
 }
 
 export function validate(mission:number,road:number[],budget:number,occupied:number[]=[]):boolean{
-  return road.at(-1)===boards[mission].goal&&prefix(mission,road,budget,occupied)!==null;
+  return road.at(-1)===(boards[mission]??boards[0]).goal&&prefix(mission,road,budget,occupied)!==null;
 }
 
 // Flood backwards from the waypoint. The bunker can be reached, but never
@@ -64,7 +54,7 @@ function distances(to:number,goal:number,used:Set<number>){
   for(let i=0;i<queue.length;i++){
     const cell=queue[i];
     if(cell===goal&&to!==goal)continue;
-    for(const next of neighbours[cell]){
+    for(const next of STANDARD_GRID.adjacent(cell)){
       if(costs[next]>=0||used.has(next))continue;
       costs[next]=costs[cell]+1;
       queue.push(next);
@@ -74,14 +64,14 @@ function distances(to:number,goal:number,used:Set<number>){
 }
 
 export function extend(mission:number,road:number[],to:number,budget:number,occupied:number[]=[]):number[]|null{
-  const {goal}=boards[mission];
+  const {goal}=boards[mission]??boards[0];
   const used=prefix(mission,road,budget,occupied);
   const tip=road.at(-1)!;
   if(!used||tip===goal||!sites[to]||used.has(to))return null;
   const costs=distances(to,goal,used);
   if(costs[goal]<0)return null;
   let steps=Infinity;
-  for(const cell of neighbours[tip]){
+  for(const cell of STANDARD_GRID.adjacent(tip)){
     if(cell===goal&&to!==goal)continue;
     if(costs[cell]>=0)steps=Math.min(steps,costs[cell]+1);
   }
@@ -101,7 +91,7 @@ export function extend(mission:number,road:number[],to:number,budget:number,occu
       return;
     }
     const last=path.at(-1)!,direction=last-path.at(-2)!;
-    for(const next of neighbours[last]){
+    for(const next of STANDARD_GRID.adjacent(last)){
       if(costs[next]!==remaining-1||(next===goal&&to!==goal))continue;
       path.push(next);
       used.add(next);
@@ -123,7 +113,7 @@ export function trace(mission:number,road:number[]):(Point & {dist:number})[]{
   return polyline(cells);
 }
 
-export function polyline(cells:Point[]){
+export function polyline(cells:Point[], cornerRadius=36){
   const route:(Point & {dist:number})[]=[];
   function add({x,y}:Point){
     const prev=route.at(-1);
@@ -133,8 +123,8 @@ export function polyline(cells:Point[]){
   for(let i=0;i<cells.length;i++){
     const a=cells[i-1],b=cells[i],c=cells[i+1];
     if(!a||!c||a.x===c.x||a.y===c.y){add(b);continue}
-    const dx=36*Math.sign(a.x-b.x),dy=36*Math.sign(a.y-b.y);
-    const ex=36*Math.sign(c.x-b.x),ey=36*Math.sign(c.y-b.y);
+    const dx=cornerRadius*Math.sign(a.x-b.x),dy=cornerRadius*Math.sign(a.y-b.y);
+    const ex=cornerRadius*Math.sign(c.x-b.x),ey=cornerRadius*Math.sign(c.y-b.y);
     for(let n=0;n<=5;n++){
       const t=n/5,incoming=(1-t)**2,outgoing=t*t;
       add({x:b.x+dx*incoming+ex*outgoing,y:b.y+dy*incoming+ey*outgoing});

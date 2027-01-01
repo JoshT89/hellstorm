@@ -19,7 +19,13 @@ const rigs:Rig[]=[
  {pivot:162,port:[78,104],seam:'M0 207L101 205 155 201 240 194 300 175',pitch:0,recoil:0},
  {pivot:160,port:[21,49],seam:'M0 180L84 160 164 188 212 186 267 157 300 169',pitch:.23,recoil:13},
  {pivot:194,port:[38,26],seam:'M0 193L95 191 133 212 201 212 244 194 300 185',pitch:.72,recoil:12},
- {pivot:168,port:[47,70],seam:'M0 193L104 173 166 195 230 190 300 186',pitch:.54,recoil:26}
+ {pivot:168,port:[47,70],seam:'M0 193L104 173 166 195 230 190 300 186',pitch:.54,recoil:26},
+ {pivot:198,port:[58,92],seam:'M0 196L92 192 150 206 218 194 300 198',pitch:.22,recoil:6},
+ {pivot:192,port:[28,84],seam:'M0 190L90 188 150 200 220 188 300 194',pitch:.25,recoil:18},
+ {pivot:192,port:[92,98],seam:'M0 194L88 190 150 208 220 192 300 198',pitch:.45,recoil:12},
+ {pivot:192,port:[42,126],seam:'M0 190L90 188 150 204 220 188 300 192',pitch:.12,recoil:8},
+ {pivot:196,port:[98,118],seam:'M0 198L92 196 150 206 218 194 300 198',pitch:0,recoil:0},
+ {pivot:194,port:[72,118],seam:'M0 194L92 192 150 208 224 190 300 194',pitch:0,recoil:2}
 ];
 
 // Cache only the cutting paths. Drawing both pieces from the original WebP
@@ -41,10 +47,10 @@ function drawPart(c:Brush,img:HTMLImageElement,k:number,head:boolean){
 }
 export type Pose={face:number;angle:number;at:number;seed:number};
 export const idle:Pose={face:1,angle:0,at:-100,seed:0};
-export const rigScale=(level:number)=>(122+level*8)/300;
+export const rigScale=(level:number,boardScale=1)=>((122+level*8)/300)*boardScale;
 export function aim(t:Tower,target:Point,time:number,seed:number):Pose{
   const dx=target.x-t.x,dy=target.y-(t.y-24);
-  const flat=t.kind===3||t.kind===10;
+  const flat=t.kind===3||t.kind===10||t.kind===18||t.kind===19;
   let angle=flat?0:-Math.atan2(dy,Math.abs(dx))-rigs[t.kind].pitch;
   if(t.kind===2)angle=clamp(angle+.54,-.24,.7);
   else if(t.kind===8)angle=clamp(angle+.37,-.28,.78);
@@ -52,10 +58,10 @@ export function aim(t:Tower,target:Point,time:number,seed:number):Pose{
   return {face:flat?1:dx<=0?1:-1,angle,at:time,seed};
 }
 const pods=[[50,29],[19,67],[8,117],[73,128]];
-export function emitter(t:Tower,pose:Pose,port=0){
+export function emitter(t:Tower,pose:Pose,port=0,boardScale=1){
   const rig=rigs[t.kind];
-  const [ax,ay]=t.kind===12&&(port+pose.seed)%2?[22,74]:t.kind===11&&port?[19,116]:t.kind===8?pods[port%4]:rig.port;
-  const x=ax-150,y=ay-rig.pivot,scale=rigScale(t.level);
+  const [ax,ay]=t.kind===12&&(port+pose.seed)%2?[22,74]:t.kind===11&&port?[19,116]:t.kind===19&&port%2?[118,144]:t.kind===8?pods[port%4]:rig.port;
+  const x=ax-150,y=ay-rig.pivot,scale=rigScale(t.level,boardScale);
   const cs=Math.cos(pose.angle),sn=Math.sin(pose.angle);
   return {x:t.x+pose.face*(x*cs-y*sn)*scale,y:t.y-24+(x*sn+y*cs)*scale};
 }
@@ -123,26 +129,85 @@ function mechanisms(c:Brush,t:Tower,pose:Pose,time:number,kick:number){
     cell(c,Cell.Blade,0,0,204,time*6+(1-active)**2*7);
     oval(c,0,0,32,32,'#271b1b');oval(c,0,0,21,21,'#918c8d');oval(c,0,-4,12,11,'#443329');
     c.restore();
+  }else if(k===14){
+    // Sunlance: pulsing solar crystal core + celestial halo glint.
+    const r=22+pulse*9+active*16;
+    glow(c,128,118,64+active*40,'#ffdf4a',.45+pulse*.25+active*.4);
+    gleam(c,58,92,16+active*30,'#fff8c4',time*1.8);
+    arc(c,128,118,r,'#fff4b0',3,time*3,2.2);
+  }else if(k===15){
+    // Harpoon: steel gleam on spear tip & tension glint on winch drum.
+    gleam(c,28,84,11+active*22,'#ffe1b8',-.4);
+    glow(c,168,170,22,'#d88a4a',.25+active*.45);
+  }else if(k===16){
+    // Magma Vat: bubbling glowing slag glow over crucible lip.
+    const heat=1+.18*Math.sin(time*12);
+    glow(c,92,98,62*heat,'#ff5412',.52+pulse*.2+active*.35);
+    oval(c,92,98,22*heat,11*heat,'#ffd24a88');
+  }else if(k===17){
+    // Prism Disc: spinning cyan-white glaive shimmer inside magnetic rails.
+    const s=18+pulse*5+active*14;
+    glow(c,42,126,48+active*26,'#44ccff',.4+pulse*.22+active*.4);
+    gleam(c,42,126,s,'#d6ffff',time*8);
+  }else if(k===18){
+    // War Drum: radiating amber acoustic rings across the dish.
+    for(let i=0;i<2;i++){
+      const u=(time*1.4+i*.5)%1;
+      arc(c,92,118,18+u*44,'#ffc442',3*(1-u),Math.PI*.6,Math.PI*.8);
+    }
+    glow(c,98,118,46,'#ffaa22',.35+pulse*.25+active*.4);
+  }else if(k===19){
+    // Valkyrie Bay: pulsing magenta runway beacons & orbiting micro-drone blink.
+    const blink=.5+.5*Math.sin(time*9);
+    for(const [rx,ry] of [[52,134],[118,150]]){
+      glow(c,rx,ry,26,'#ff4a80',.25+.45*blink);
+      oval(c,rx,ry,4,4,'#ffd0e2');
+    }
+    gleam(c,210,72,11*blink,'#8efaff',time*4);
   }else{
     glow(c,20,116,39,'#29fff5',.2+pulse*.32+kick);
   }
   if(k!==10&&k!==8)glow(c,x,y,48+kick*39,color,.19+.21*pulse+active*.32);
 }
-export function drawTurret(c:Brush,t:Tower,img:HTMLImageElement,time:number,pose=idle,chosen=false,boost=false,canUpgrade=false){
+export function drawTurret(c:Brush,t:Tower,img:HTMLImageElement,time:number,pose=idle,chosen=false,boost=false,canUpgrade=false,boardScale=1){
   if(!img.naturalWidth)return;
   const {x,y,kind:k,level}=t,col=guns[k].color;
-  const scale=rigScale(level),rig=rigs[k],step=time-pose.at;
+  const scale=rigScale(level,boardScale),rig=rigs[k],step=time-pose.at;
   const kick=Math.max(0,1-step/.19)**2;
   const size=scale*150;
   c.save();
-  oval(c,x+6,y+8,size*1.04,size*.46,'#100810aa');
-  // Tier visual evolution: Heavy (molten amber), Rapid (electric cyan), Level 3 (Overclock halo)
+  // War Drum tactical aura buff ring on energized allied turrets!
+  if((t.auraTimer??0)>0){
+    const ap=.5+.5*Math.sin(time*7+t.pad);
+    glow(c,x,y+5,size*1.45,'#ffba30',.24+.14*ap,.58);
+    arc(c,x,y+5,size+10,'#ffd968',2.8,time*2.2,TAU*.72,.58);
+  }
+  // Directional sunlight ground shadow matching upper-left comic key light.
+  oval(c,x+11,y+11,size*1.12,size*.49,'#100810a6',.08);
+  // Recoil base dust puff on heavy ordnance turrets.
+  if(rig.recoil>=12&&kick>.1){
+    const puff=1-kick;
+    for(const side of [-1,1]){
+      cell(c,Cell.Dust,x+side*(26+puff*34),y+14+puff*6,34+puff*28,side*puff,.58*kick);
+    }
+  }
+  // Tier visual evolution: Heavy (molten amber), Rapid (electric cyan), Level 3 (Apex halo + orbiting motes)
   if(level>=2&&!chosen&&!boost){
-    const tierCol=t.path===1?'#ff9e2b':t.path===2?'#52ebff':col;
-    glow(c,x,y+4,size*(level===3?1.55:1.22),tierCol,level===3?.42:.22,.56);
-    arc(c,x,y+5,size+(level===3?8:4),tierCol,level===3?3.2:2,0,TAU,.56);
+    const tierCol=level===3?(t.evolution===2?'#52f2ff':'#ffba3a'):t.path===1?'#ff9e2b':t.path===2?'#52ebff':col;
+    glow(c,x,y+4,size*(level===3?1.62:1.22),tierCol,level===3?.46:.22,.56);
+    arc(c,x,y+5,size+(level===3?8:4),tierCol,level===3?3.4:2,0,TAU,.56);
     if(level===3){
-      for(let i=0;i<6;i++)arc(c,x,y+5,size+14,tierCol,3.5,time*1.6+i*TAU/6,.42,.56);
+      arc(c,x,y+5,size+14,tierCol+'99',2,0,TAU,.56);
+      for(let i=0;i<6;i++)arc(c,x,y+5,size+15,tierCol,3.5,time*1.6+i*TAU/6,.42,.56);
+      // Four rising geometric energy motes orbiting the apex plinth.
+      for(let i=0;i<4;i++){
+        const a=time*1.9+i*Math.PI*.5;
+        const u=(time*.9+i*.25)%1;
+        const mx=x+Math.cos(a)*(size+10);
+        const my=y+6+Math.sin(a)*(size+10)*.52-u*42;
+        oval(c,mx,my,3.8*(1-u*.3),3.8*(1-u*.3),tierCol);
+        gleam(c,mx,my,7*(1-u*.5),'#ffffff',a);
+      }
     }else if(t.path===2){
       for(let i=0;i<2;i++)arc(c,x,y+5,size+10,'#7ff7ff',2.5,-time*2.6+i*Math.PI,.8,.56);
     }
@@ -170,6 +235,12 @@ export function drawTurret(c:Brush,t:Tower,img:HTMLImageElement,time:number,pose
   c.translate(-150+kick*rig.recoil,-rig.pivot+kick*rig.recoil*.32);
   drawPart(c,img,k,true);
   mechanisms(c,t,pose,time,kick);
+  // Hot muzzle afterglow gleam when the barrel just discharged.
+  if(t.flash>0||step<.25){
+    const [px,py]=rig.port;
+    const heatAlpha=Math.max(t.flash>0?clamp(t.flash*5):0,clamp((.25-step)*2.8));
+    gleam(c,px,py,22*heatAlpha,k===1||k===5||k===11||k===12?'#c6fbff':'#ffcf70',time*6);
+  }
   c.restore();
 
   // Boss Seismic EMP disruption cage & reboot progress ring.

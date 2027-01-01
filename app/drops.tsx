@@ -1,10 +1,10 @@
 import {useRef,type MouseEvent,type CSSProperties} from 'react';
 import {
   ArrowRight,Check,ChevronsUp,ChevronRight,Cpu,Crosshair,
-  Eye,Flame,Hammer,Map,PackageOpen,Radar,RotateCcw,Route,Shield,Sparkles,Swords,Undo2,X,Zap
+  Eye,Flame,Hammer,Map,PackageOpen,Radar,RotateCcw,Route,Shield,Sparkles,Sun,Swords,Undo2,X,Zap
 } from 'lucide-react';
-import {guns,foes,powers} from '../game/data';
-import {MINE,AMMO,isTrap,dropSprite,reward,descriptions,category,cardInsight,boostPercent} from '../game/frontier';
+import {guns,foes,isBoss,powers} from '../game/data';
+import {MINE,CHRONO,PYRE,AMMO,isTrap,dropSprite,reward,descriptions,category,cardInsight,boostPercent} from '../game/frontier';
 import {MUTATIONS} from '../game/expedition';
 import type {FrontierPlan} from '../game/frontier-plan';
 import {artillery} from '../game/supply';
@@ -27,7 +27,7 @@ const catMeta = {
 const role=(id:number)=>isTrap(id)?'Road trap':id>=AMMO?'Tech boost':artillery.includes(id)?'Rear artillery':'Front line';
 
 export function SupplyChoice({r,pick,inspect,refresh,drag,dragging}:{r:Run;dragging:boolean;drag:(id:number,e:MouseEvent,end:boolean)=>void;pick:(id:number)=>void;inspect:()=>void;refresh:()=>void}){
-  const f=r.frontier!,boss=r.groups.find(([n])=>n>=9);
+  const f=r.frontier!,boss=r.groups.find(([n])=>isBoss(n));
   const stock=f.plan.budget-f.plan.road.length;
   const pointer=useRef<{x:number;y:number;active:boolean;pointer:number}|null>(null);
   const suppress=useRef(false);
@@ -102,7 +102,6 @@ export function SupplyChoice({r,pick,inspect,refresh,drag,dragging}:{r:Run;dragg
           </div>
         </div>
         <div className="drop-actions">
-          {f.canSurvey&&<button className="swap survey" title="Trade this drop for two more road tiles and 65 credits" onClick={()=>{if(f.survey())refresh()}}><Route/>Survey +2 tiles · +65 cr</button>}
           {f.bonusDraws>0&&<button className="swap bonus-swap" onClick={()=>{f.freshReroll();refresh()}}><Sparkles/>Fresh drop ({f.bonusDraws})</button>}
           <button className="swap" onClick={()=>{f.redraw();refresh()}}><RotateCcw/>{f.rerolled?'Original picks':'Free reroll'}<kbd>R</kbd></button>
         </div>
@@ -116,24 +115,28 @@ export function FrontierRoad({r,p,done,refresh}:{r:Run;p:FrontierPlan;done:()=>v
   const count=p.budget-p.road.length;
   const shrouded=r.frontier?.landmarks.filter(l=>!l.reclaimed).length??0;
   const gain=preview?p.coverageGain(preview.tiles):0;
+  const groups=p.pieceGroups();
+  const purgeReady=!!preview&&r.purge&&preview.tiles[0]===p.divineLight;
 
   function cycle(){
     p.cycle();refresh();
   }
-  return <div className="command-strip paving">
+  return <div className={'command-strip paving'+(r.purge?' purge-pave':'')}>
     <div className="task">
-      <Route/>
+      {r.purge?<Sun/>:<Route/>}
       <div>
         <strong>
-          {p.forkPreview?'Fork · 2 tiles · +100 credits':preview?preview.label+' · '+(preview.tiles.length-p.road.length)+' / '+count+' tiles':count?count+' tile'+(count>1?'s':'')+' left':'Road ready'}
+          {purgeReady?'PURGE LINK READY — CONNECT TO DESTROY GATE!':p.forkPreview?'Fork · 2 tiles · +100 credits':preview?preview.label+' · '+(preview.tiles.length-p.road.length)+' / '+count+' tiles':count?count+' tile'+(count>1?'s':'')+' left':'Road ready'}
           {preview&&gain>0&&<em className="cov-badge">+{gain} turret coverage</em>}
+          {r.purge&&!purgeReady&&<em className="purge-dist"><Sun size={12}/>{p.lightDistance} to Divine Light</em>}
         </strong>
-        <span>
+        {groups.length>0?<div className="shape-palette" role="group" aria-label="Road shapes">
+          {groups.map(label=><button key={label} className={'shape-pill'+(preview?.label===label?' active':'')+(label==='Purge Link'?' purge-pill':'')}
+            onClick={()=>{p.selectGroup(label);refresh()}}>{label}</button>)}
+        </div>:<span>
           {p.warning||(p.forkPreview?'One in three takes the shortcut. Tap Fork to move it.':!count?'Confirm to push the Hellgate back & reclaim territory.':
-            preview?'Rotate '+(index+1)+' / '+p.pieces.length+' or draw from the portal.':
-            p.detours.size?'Tap a gold pair to fold a U-bend.':
-            shrouded?'Extend toward pulsing radar blips in the fog to reclaim salvage!':'Draw from the portal or preview & rotate a piece.')}
-        </span>
+            shrouded?'Extend toward pulsing radar blips in the fog to reclaim salvage!':'Draw from the portal or choose a shape.')}
+        </span>}
       </div>
     </div>
     <div className="cmd-buttons">
@@ -141,7 +144,7 @@ export function FrontierRoad({r,p,done,refresh}:{r:Run;p:FrontierPlan;done:()=>v
       <button className="icon-btn" aria-label="Undo tile" disabled={!p.undoable} onClick={()=>{p.undo();refresh()}}><Undo2/></button>
       {!!p.forkOptions.length&&<button className="ghost-action fork" aria-pressed={!!p.forkPreview} onClick={()=>{p.cycleFork();refresh()}}>Fork +100</button>}
       {p.pieces.length>0&&<button className="ghost-action" onClick={cycle} disabled={!!preview&&p.pieces.length===1}><RotateCcw/>{preview?'Rotate':'Preview'}<kbd>R</kbd></button>}
-      <button className="primary" disabled={!preview&&!p.forkPreview&&!p.resettable} onClick={()=>{if(p.confirmPiece()){audio.cue('build');done()}}}><Check/>Confirm</button>
+      <button className={'primary'+(purgeReady?' purge-confirm':'')} disabled={!preview&&!p.forkPreview&&!p.resettable} onClick={()=>{if(p.confirmPiece()){audio.cue('build');done()}}}><Check/>{purgeReady?'PURGE!':'Confirm'}</button>
     </div>
   </div>;
 }
@@ -164,8 +167,8 @@ export function FrontierOrders({r,focus,auto,showCards,confirm,clear,refresh,for
     return <div className="command-strip placing">
       <div className="task">
         <DropArt id={id}/>
-        <div><strong>{item.name}{at>=0?' · '+square(at):''}</strong>
-          <span>{tech?item.desc:at>=0?id===2?'Red is blind spot. Green marks kill zone.':'Tap another site to adjust.':isTrap(id)?'Tap a glowing ring on the road.':rear?'Tap a gold mount behind a frontline tower.':'Tap a + socket beside the road.'}</span></div>
+        <div><strong>{item.name}{at>=0?' · '+square(at,p.grid):''}</strong>
+          <span>{tech?item.desc:at>=0?id===2?'Red is blind spot. Green marks kill zone.':'Tap another site to adjust.':isTrap(id)?(id===CHRONO||id===PYRE?'Tap a ring on the road (hits ground & air).':'Tap a glowing ring on the road.'):rear?'Tap a gold mount behind a frontline tower.':'Tap a + socket beside the road.'}</span></div>
       </div>
       <div className="cmd-buttons">
         <button className="ghost-action" onClick={f.moving?clear:showCards}><Undo2/>{f.moving?'Cancel':'Choices'}</button>
@@ -216,7 +219,7 @@ export function FieldReport({r,intel}:{r:Run;intel?:number}){
       {intel!==undefined&&intel>0&&<span className="intel-gain"><Cpu size={14}/>+{intel} Intel</span>}
     </div>
     {rows.map(t=><div className="report-line" key={t.pad}>
-      <Sprite kind="a" i={t.kind}/><b>{guns[t.kind].name} · {square(t.pad)}</b><span>{Math.round(t.damage??0).toLocaleString()} dmg</span></div>)}
+      <Sprite kind="a" i={t.kind}/><b>{guns[t.kind].name} · {square(t.pad,f.plan.grid)}</b><span>{Math.round(t.damage??0).toLocaleString()} dmg</span></div>)}
     <small>
       {f.plan.road.length} road tiles · {r.towers.length} towers · {f.mines.length} traps · {Math.round(f.mineDamage)} trap damage
       {f.reclaimedCount>0?' · '+f.reclaimedCount+' landmarks reclaimed':''}

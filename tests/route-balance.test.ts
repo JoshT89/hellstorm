@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {levels,missions} from "../game/data";
+import {isBoss,levels,missions} from "../game/data";
 import {square} from "../game/planning";
 import {sites} from "../game/route";
 import {Run} from "../game/sim";
@@ -20,6 +20,10 @@ const strategies:{bends:string[];order:[string,number][]}[]=[
     bends:["B3","D3","D1","H1","H4","J4","J2"],
     // Cover the Nightwings with Longshot and corrosion while Hellfire handles the ground lane.
     order:[["C2",1],["G4",6],["F4",2],["I3",3],["G5",5],["F2",6],["E3",7]]
+  },
+  {
+    bends:["B2","C2","C1","F1","F3","I3","I1","J1"],
+    order:[["G2",1],["E2",6],["H2",7],["G1",18],["H1",11],["C3",15]]
   }
 ];
 const labels=sites.map((_,i)=>square(i));
@@ -49,7 +53,7 @@ for(const [m,mission] of missions.entries()){
         }
         const lead=r.enemies.reduce((a,b)=>a.dist>b.dist?a:b,r.enemies[0]);
         if(lead){
-          if((r.enemies.length>=8||lead.kind>=9)&&lead.dist>500)r.activate(1);
+          if((r.enemies.length>=8||isBoss(lead.kind))&&lead.dist>500)r.activate(1);
           if(lead.dist>r.route.at(-1)!.dist*.74)r.activate(0,lead);
         }
         r.step(1/60);

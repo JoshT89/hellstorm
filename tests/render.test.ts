@@ -7,13 +7,13 @@ import {loadArt,paint} from '../game/paint';
 import {Stage} from '../game/stage';
 import {flight} from '../game/travel';
 import {FrontierArt} from '../game/frontier-art';
-import {SNARE,SAW} from '../game/frontier';
+import {SNARE,SAW,CHRONO,PYRE} from '../game/frontier';
 import {sites} from '../game/route';
 
 // Use real sprites and a raster canvas. A simulation test alone won't catch
 // a disconnected renderer, a blank atlas or a beam drawn off the battlefield.
 before(async()=>{
-  const names=['fx',...guns.map((_,i)=>'a'+i),...foes.map((_,i)=>'h'+i),'dropship','dropbox','d0','d4','d5','landmarks'];
+  const names=['fx',...guns.map((_,i)=>'a'+i),...foes.map((_,i)=>'h'+i),'dropship','dropbox','d0','d4','d5','d6','d7','landmarks'];
   const assets=await Promise.all(names.map(n=>loadImage('public/'+n+'.webp')));
   const stock=new Map(names.map((name,i)=>['/'+name+'.webp',assets[i]]));
   // Keep the native drawImage handle while adapting the browser's src setter.
@@ -62,10 +62,10 @@ test('the live battle renderer receives a real attack and draws the projectile b
   assert.ok(a.filter((n,i)=>Math.abs(n-b[i])>40).length>550,'ice bolt is missing on the map');
 });
 
-test('air net and saw draw distinct active fields over real road tiles',()=>{
+test('air net, saw, chrono well and solar pyre draw distinct active fields over real road tiles',()=>{
   const field=new FrontierArt();
   const pixels=[];
-  for(const id of [SNARE,SAW]){
+  for(const id of [SNARE,SAW,CHRONO,PYRE]){
     const r=new Run(0,false,1,true,true),f=r.frontier!,pad=f.minePads[0];
     const {x,y}=sites[pad],c=surface();
     f.deck=[id];
@@ -79,12 +79,12 @@ test('air net and saw draw distinct active fields over real road tiles',()=>{
     assert.ok(area>6000);
     pixels.push(area);
   }
-  assert.notEqual(pixels[0],pixels[1]);
+  assert.equal(new Set(pixels).size,4);
 });
 
 test('all defences visibly fire, draw moving effects, and keep the turret and demon visible',()=>{
   const canvas=surface();
-  const times=[.045,.084,.18,.062,.094,.065,.135,.061,.14,.13,.154,.075,.07,.055];
+  const times=[.045,.084,.18,.062,.094,.065,.135,.061,.14,.13,.154,.075,.07,.055,.26,.14,.32,.18,.12,.14];
   const signatures=new Set<number>();
   for(let i=0;i<guns.length;i++){
     const r=new Run(0,false,1);

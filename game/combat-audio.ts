@@ -1,14 +1,15 @@
 import bank from "./sfx-index.json";
+import { isBoss } from "./data";
 import { flight } from "./travel";
 
 export type DemonAction = "spawn" | "skill" | "death";
 type Layer = DemonAction | "fire" | "impact";
 
-const cadence = [.045, .105, .14, .09, .09, .13, .1, .071, .15, .19, .089, .075, .085, .13];
-const shotGain = [.35, .27, .4, .34, .29, .43, .34, .205, .36, .36, .30, .32, .32, .43];
-const hitGain = [.14, .245, .56, 0, .14, 0, .244, 0, .42, .51, 0, .20, .24, .35];
+const cadence = [.045, .105, .14, .09, .09, .13, .1, .071, .15, .19, .089, .075, .085, .13, .18, .14, .16, .1, .18, .11];
+const shotGain = [.35, .27, .4, .34, .29, .43, .34, .205, .36, .36, .30, .32, .32, .43, .38, .38, .40, .31, .42, .31];
+const hitGain = [.14, .245, .56, 0, .14, 0, .244, 0, .42, .51, 0, .20, .24, .35, .44, .32, .38, .26, 0, .24];
 
-/** One decoded buffer shared by all 92 locally rendered sounds. */
+/** One decoded buffer shared by all locally rendered sounds. */
 export class CombatAudio {
   private buffer?: AudioBuffer;
   private loading = false;
@@ -128,7 +129,7 @@ export class CombatAudio {
 
   demon = (kind: number, action: DemonAction, pan: number) => {
     // Leave capacity for a boss entrance or a summoning call in crowded waves.
-    const boss = kind >= 9;
+    const boss = isBoss(kind);
     const cap = boss ? 24 : action === "spawn" ? 14 : 20;
     if (!bank[action][kind] || this.voices.size >= cap) return;
     if (!this.ready(() => this.demon(kind, action, pan))) return;

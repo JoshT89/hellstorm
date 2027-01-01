@@ -1,17 +1,19 @@
-import {adjacent,extend,layout,limit,sites,trace,validate} from "./route";
+import {extend,layout,limit,trace,validate} from "./route";
+import {STANDARD_GRID, type Grid} from "./grid";
 import {accepts,assignments,link,supported} from "./supply";
 import type {Run,Tower} from "./sim";
 import {guns} from "./data";
 
 // Frontline reach rewards wrapping the road around a tower. A rear gun
 // exchanges that easy placement for enough reach to fire over the first row.
-const reach=[256,223,490,256,201,636,254,286,480,253,206,290,318,224];
+const reach=[256,223,490,256,201,636,254,286,480,253,206,290,318,224,310,275,265,265,245,340];
 export const radius=(kind:number,custom:boolean)=>custom?reach[kind]:guns[kind].range;
 export const minimum=(kind:number,custom:boolean)=>custom&&kind===2?242:0;
-export const square=(i:number)=>String.fromCharCode(65+i%10)+(1+Math.floor(i/10));
+export const square=(i:number,grid:Grid=STANDARD_GRID)=>grid.square(i);
 type Site=NonNullable<ReturnType<typeof link>>;
 
 export class Plan {
+  readonly grid:Grid;
   readonly map:ReturnType<typeof layout>;
   private history:number[][]=[];
   protected saved:number[]=[];
@@ -25,8 +27,9 @@ export class Plan {
   preview:ReturnType<typeof trace>=[];
   hover=-1;
   warning='';
-  constructor(protected run:Run,initialRoad?:number[]){
-    this.map=layout(run.mission);
+  constructor(protected run:Run,initialRoad?:number[],grid:Grid=STANDARD_GRID,customMap?:ReturnType<typeof layout>){
+    this.grid=grid;
+    this.map=customMap??layout(run.mission);
     if(initialRoad){
       this.map.start=initialRoad.slice();
       this.saved=initialRoad.slice();
@@ -66,15 +69,17 @@ export class Plan {
   // Fold a road edge around two free cells, keeping all existing sites supplied.
   protected bends(first:number){
     const pairs=new Map<number,number[]>();
+    const cols=this.grid.cols;
     for(let i=first;i<this.road.length-1;i++){
       const a=this.road[i],b=this.road[i+1];
-      const side=Math.abs(a-b)===1?10:1;
+      const side=Math.abs(a-b)===1?cols:1;
       for(const step of [side,-side]){
         const x=a+step,y=b+step;
         if(pairs.has(x)||pairs.has(y))continue;
+        if(!this.grid.adjacent(a).includes(x)||!this.grid.adjacent(b).includes(y))continue;
         const path=this.road.slice();
         path.splice(i+1,0,x,y);
-        if(this.valid(path)&&supported(this.run.mission,path,this.run.towers)){
+        if(this.valid(path)&&supported(this.run.mission,path,this.run.towers,this.grid,this.map.blocked)){
           pairs.set(x,path);
           pairs.set(y,path);
         }
@@ -83,7 +88,7 @@ export class Plan {
     return pairs;
   }
   protected choices(){
-    this.moves=this.finished?[]:adjacent(this.end).filter(i=>!this.road.includes(i)&&this.next(i));
+    this.moves=this.finished?[]:this.grid.adjacent(this.end).filter(i=>!this.road.includes(i)&&this.next(i));
     if(this.ready&&this.road.length+2<=this.budget)this.detours=this.bends(1);
   }
   update(){
@@ -92,14 +97,14 @@ export class Plan {
     this.preview=[];
     this.line=this.trace(this.road);
     const {mission,towers}=this.run;
-    this.links=assignments(mission,this.road,towers);
+    this.links=assignments(mission,this.road,towers,this.grid,this.map.blocked);
     this.free.clear();
     this.detours.clear();
     this.moves=[];
     if(this.editing)this.choices();
     else{
-      for(let i=0;i<sites.length;i++){
-        const source=link(mission,this.road,towers,i);
+      for(let i=0;i<this.grid.sites.length;i++){
+        const source=link(mission,this.road,towers,i,this.grid,this.map.blocked);
         if(source)this.free.set(i,source);
       }
     }
@@ -158,6 +163,6 @@ export class Plan {
     return !this.editing&&!!spot&&accepts(kind,spot.type);
   }
   canSell(t:Tower){
-    return !this.editing&&supported(this.run.mission,this.road,this.run.towers.filter(o=>o!==t));
+    return !this.editing&&supported(this.run.mission,this.road,this.run.towers.filter(o=>o!==t),this.grid,this.map.blocked);
   }
 }

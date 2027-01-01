@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Run,stats} from '../game/sim';
 import {fresh,guns} from '../game/data';
 import {operations,prepare} from '../game/career';
-import {MINE,SNARE,SAW,AMMO,CORE,REPAIR,dropSprite} from '../game/frontier';
+import {MINE,SNARE,SAW,CHRONO,PYRE,AMMO,CORE,REPAIR,dropSprite} from '../game/frontier';
 
 test('Skybreaker prioritises air and bursts across the flock, then fires at ground targets',()=>{
   const r=new Run(0,false,1);
@@ -94,7 +94,7 @@ test('Breach Hammer can trade knockback for armour penetration',()=>{
 
 test('each new mission loans its turret and offers the matching trap after wave one',()=>{
   assert.equal(MINE,guns.length);
-  assert.deepEqual([MINE,SNARE,SAW,AMMO,CORE,REPAIR].map(dropSprite),[0,4,5,1,2,3]);
+  assert.deepEqual([MINE,SNARE,SAW,CHRONO,PYRE,AMMO,CORE,REPAIR].map(dropSprite),[0,4,5,6,7,1,2,3]);
   for(const [kind,id] of [[12,SNARE],[13,SAW]]){
     const i=operations.findIndex(o=>o.gun===kind);
     const r=new Run(operations[i].map,false,0,true,true,2,{},prepare(fresh,i));

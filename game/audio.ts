@@ -156,10 +156,25 @@ class Mixer {
           this.note(280,2200,.28,.17,"triangle");
           for(let i=0;i<6;i++)this.note(1480-i*117,530,.11,.068,"square",.15+i*.086);
           break;
-        case "saw":
-          this.note(60,285,.5,.19,"sawtooth");this.note(285,82,1.2,.14,"sawtooth",.5);
-          for(let i=0;i<13;i++)this.note(870,0,.064,.1,"noise",.1+i*.084);
-          break;
+      case "saw":
+        this.note(60,285,.5,.19,"sawtooth");this.note(285,82,1.2,.14,"sawtooth",.5);
+        for(let i=0;i<13;i++)this.note(870,0,.064,.1,"noise",.1+i*.084);
+        break;
+      case "chrono":
+        [880,659,523,659,988,1318].forEach((hz,i)=>this.note(hz,hz*.92,.28,.13,"triangle",i*.06));
+        this.note(220,110,.62,.16,"sine",.04);
+        break;
+      case "pyre":
+        this.note(1400,260,.48,.22,"noise");
+        [293.66,440,587.33].forEach((hz,i)=>this.note(hz,hz*1.04,.56,.16,"triangle",i*.045));
+        this.note(110,55,.42,.24,"sawtooth");
+        break;
+      case "purge":
+        this.note(140,24,.95,.62,"sine");
+        this.note(1800,420,.85,.28,"noise");
+        [261.63,329.63,392,523.25,659.25,783.99,1046.5].forEach((hz,i)=>this.note(hz,hz*1.01,1.6,.18,"triangle",i*.095));
+        [523.25,659.25,1046.5].forEach((hz)=>this.note(hz,hz*1.005,2.2,.15,"sine",.75));
+        break;
       case "boom":this.note(127,26,.49,.64);this.note(760,0,.42,.62,"noise");break;
       case "alarm":this.note(210,70,.45,.19,"square");break;
       case "build":this.note(250,340,.16,.18);this.note(520,610,.22,.14,"triangle",.08);break;
